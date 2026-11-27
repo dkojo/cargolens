@@ -104,16 +104,18 @@ MATERIAL_MU_FACTOR: dict[str, float] = {
 CALIBRATION_DRIFT_SD = 0.04
 
 
-def to_transmission(d: np.ndarray, rng: np.random.Generator, mu_scale: float = 1.0) -> np.ndarray:
+def to_transmission(d: np.ndarray, rng: np.random.Generator, mu_scale: float = 1.0,
+                    noise_scale: float = 1.0) -> np.ndarray:
     """Turn an (effective) areal-density map into a noisy detector transmission image in [T_FLOOR, 1].
 
     `mu_scale` is the per-scan calibration drift. It is unknown to any downstream estimator.
+    `noise_scale` > 1 simulates an older or poorly maintained scanner (used by the stress test).
     """
     t = np.exp(-MU_M * mu_scale * d.astype(np.float64))
     # Photon (Poisson) noise, approximated as Gaussian with variance T / I0.
-    t = t + rng.standard_normal(t.shape) * np.sqrt(t / I0)
+    t = t + noise_scale * rng.standard_normal(t.shape) * np.sqrt(t / I0)
     # Slight per-detector-row gain mismatch: the faint horizontal streaks real scanners show.
-    t = t * (1.0 + 0.004 * rng.standard_normal((t.shape[0], 1)))
+    t = t * (1.0 + 0.004 * noise_scale * rng.standard_normal((t.shape[0], 1)))
     return np.clip(t, T_FLOOR, 1.0).astype(np.float32)
 
 
