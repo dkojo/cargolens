@@ -1,0 +1,1434 @@
+{
+  "params": {
+    "containers_per_year": 100000,
+    "prevalence": 0.02,
+    "inspection_cost_usd": 500.0,
+    "trader_delay_usd": 250.0,
+    "officer_cost_per_hour": 40.0,
+    "review_min_manual": 4.0,
+    "review_min_assisted": 1.5,
+    "system_cost_usd": 120000.0,
+    "revenue_scale": 1.0
+  },
+  "param_notes": {
+    "containers_per_year": "Placeholder: mid-sized port. Replace with the port's annual scanned volume.",
+    "prevalence": "Placeholder: irregularity rates are typically low single-digit percent; swept 0.5-5%.",
+    "inspection_cost_usd": "Placeholder: full physical examination incl. labour, equipment, handling.",
+    "trader_delay_usd": "Placeholder: dwell time, demurrage and handling borne by the trader per inspection.",
+    "officer_cost_per_hour": "Placeholder: fully loaded hourly cost of an image-analysis officer.",
+    "review_min_manual": "Placeholder: time to interpret one cargo X-ray image without decision support.",
+    "review_min_assisted": "Placeholder: time with goods map, physics weight check and reason cards.",
+    "system_cost_usd": "Placeholder: production hosting, maintenance and staff for the analytics tier.",
+    "revenue_scale": "Scales revenue per detection; 1.0 = the fictional tariff. The most uncertain input: calibrate against real duty-recovery data."
+  },
+  "n": {
+    "standard_test": 600,
+    "stress": 1500
+  },
+  "irregular": {
+    "standard_test": 133,
+    "stress": 286
+  },
+  "type_revenue_winsorised": {
+    "standard": {
+      "commercial_in_personal_effects": 6624.239545454545,
+      "undeclared_items": 15173.129107142851,
+      "misdeclared_goods": 62168.932884615395,
+      "underdeclared_weight": 4839.409624999999,
+      "hs_misclassification": 40740.932482758544
+    },
+    "stress": {
+      "commercial_in_personal_effects": 11377.498818181815,
+      "undeclared_items": 34756.554526315784,
+      "misdeclared_goods": 91811.65358490565,
+      "underdeclared_weight": 4315.746824999993,
+      "hs_misclassification": 19492.51113207547
+    }
+  },
+  "targeting": {
+    "standard": {
+      "random": {
+        "0.01": 0.007518796992481203,
+        "0.02": 0.022556390977443608,
+        "0.05": 0.045112781954887216,
+        "0.10": 0.05263157894736842,
+        "0.15": 0.09774436090225563,
+        "0.20": 0.15037593984962405,
+        "0.30": 0.2556390977443609
+      },
+      "context_only": {
+        "0.01": 0.18796992481203006,
+        "0.02": 0.24060150375939848,
+        "0.05": 0.30827067669172936,
+        "0.10": 0.39097744360902253,
+        "0.15": 0.4661654135338345,
+        "0.20": 0.5112781954887218,
+        "0.30": 0.631578947368421
+      },
+      "rules_only": {
+        "0.01": 0.41353383458646614,
+        "0.02": 0.736842105263158,
+        "0.05": 0.8345864661654135,
+        "0.10": 0.8571428571428572,
+        "0.15": 0.8721804511278196,
+        "0.20": 0.8796992481203008,
+        "0.30": 0.9172932330827068
+      },
+      "scan_paper": {
+        "0.01": 0.4962406015037594,
+        "0.02": 0.7669172932330827,
+        "0.05": 0.8421052631578947,
+        "0.10": 0.932330827067669,
+        "0.15": 0.9624060150375939,
+        "0.20": 0.9699248120300751,
+        "0.30": 0.9774436090225562
+      },
+      "cargolens": {
+        "0.01": 0.4962406015037594,
+        "0.02": 0.7744360902255638,
+        "0.05": 0.9172932330827068,
+        "0.10": 0.9473684210526315,
+        "0.15": 0.9699248120300751,
+        "0.20": 0.9774436090225564,
+        "0.30": 0.9849624060150376
+      }
+    },
+    "stress": {
+      "random": {
+        "0.01": 0.0,
+        "0.02": 0.020979020979020976,
+        "0.05": 0.05944055944055944,
+        "0.10": 0.0979020979020979,
+        "0.15": 0.15384615384615385,
+        "0.20": 0.2132867132867133,
+        "0.30": 0.2902097902097902
+      },
+      "context_only": {
+        "0.01": 0.0979020979020979,
+        "0.02": 0.1643356643356643,
+        "0.05": 0.36713286713286714,
+        "0.10": 0.41608391608391604,
+        "0.15": 0.47202797202797203,
+        "0.20": 0.513986013986014,
+        "0.30": 0.6083916083916083
+      },
+      "rules_only": {
+        "0.01": 0.3356643356643356,
+        "0.02": 0.43356643356643354,
+        "0.05": 0.5594405594405595,
+        "0.10": 0.6503496503496503,
+        "0.15": 0.6818181818181818,
+        "0.20": 0.7027972027972027,
+        "0.30": 0.7342657342657343
+      },
+      "scan_paper": {
+        "0.01": 0.41608391608391604,
+        "0.02": 0.4755244755244755,
+        "0.05": 0.6118881118881119,
+        "0.10": 0.7412587412587412,
+        "0.15": 0.8146853146853147,
+        "0.20": 0.8496503496503497,
+        "0.30": 0.8916083916083916
+      },
+      "cargolens": {
+        "0.01": 0.4405594405594405,
+        "0.02": 0.5419580419580419,
+        "0.05": 0.6608391608391607,
+        "0.10": 0.7692307692307692,
+        "0.15": 0.8461538461538461,
+        "0.20": 0.8741258741258742,
+        "0.30": 0.9195804195804196
+      }
+    }
+  },
+  "at_5pct": {
+    "standard": {
+      "random": {
+        "strategy": "random",
+        "label": "Random selection",
+        "budget": 0.05,
+        "prevalence": 0.02,
+        "detection_rate": 0.045112781954887216,
+        "inspections": 5000.0,
+        "detections": 90.22556390977444,
+        "hit_rate": 0.01804511278195489,
+        "seizures_prohibited": 15.037593984962406,
+        "revenue_usd": 1497289.5290440028,
+        "screening_hours": 6666.666666666667,
+        "agency_cost_usd": 2766666.6666666665,
+        "cost_per_detection_usd": 30663.888888888887,
+        "net_benefit_usd": -1269377.1376226638,
+        "compliant_inspected": 4909.774436090225,
+        "trader_burden_usd": 1227443.6090225563,
+        "ci": {
+          "detection_rate": [
+            0.013137121570482503,
+            0.0758770591824282
+          ],
+          "cost_per_detection_usd": [
+            18232.909722222223,
+            105703.95833333218
+          ]
+        }
+      },
+      "context_only": {
+        "strategy": "context_only",
+        "label": "Trader/route targeting",
+        "budget": 0.05,
+        "prevalence": 0.02,
+        "detection_rate": 0.30827067669172936,
+        "inspections": 5000.0,
+        "detections": 616.5413533834587,
+        "hit_rate": 0.12330827067669174,
+        "seizures_prohibited": 105.26315789473686,
+        "revenue_usd": 13497413.67371233,
+        "screening_hours": 6666.666666666667,
+        "agency_cost_usd": 2766666.6666666665,
+        "cost_per_detection_usd": 4487.398373983739,
+        "net_benefit_usd": 10730747.007045664,
+        "compliant_inspected": 4383.458646616541,
+        "trader_burden_usd": 1095864.6616541352,
+        "ci": {
+          "detection_rate": [
+            0.22307692307692312,
+            0.3913550724637681
+          ],
+          "cost_per_detection_usd": [
+            3534.7292843691143,
+            6201.1494252873545
+          ]
+        }
+      },
+      "rules_only": {
+        "strategy": "rules_only",
+        "label": "Rules only (flag count)",
+        "budget": 0.05,
+        "prevalence": 0.02,
+        "detection_rate": 0.8345864661654135,
+        "inspections": 5000.0,
+        "detections": 1669.172932330827,
+        "hit_rate": 0.33383458646616543,
+        "seizures_prohibited": 390.97744360902254,
+        "revenue_usd": 38602392.7043333,
+        "screening_hours": 2500.0,
+        "agency_cost_usd": 2720000.0,
+        "cost_per_detection_usd": 1629.5495495495495,
+        "net_benefit_usd": 35882392.7043333,
+        "compliant_inspected": 3330.8270676691727,
+        "trader_burden_usd": 832706.7669172932,
+        "ci": {
+          "detection_rate": [
+            0.7593732653782106,
+            0.8880014925373134
+          ],
+          "cost_per_detection_usd": [
+            1531.5289575289576,
+            1790.9506702882677
+          ]
+        }
+      },
+      "scan_paper": {
+        "strategy": "scan_paper",
+        "label": "Scan + paper ML (no context)",
+        "budget": 0.05,
+        "prevalence": 0.02,
+        "detection_rate": 0.8421052631578947,
+        "inspections": 5000.0,
+        "detections": 1684.2105263157894,
+        "hit_rate": 0.3368421052631579,
+        "seizures_prohibited": 375.9398496240602,
+        "revenue_usd": 41933494.908177555,
+        "screening_hours": 2500.0,
+        "agency_cost_usd": 2720000.0,
+        "cost_per_detection_usd": 1615.0,
+        "net_benefit_usd": 39213494.908177555,
+        "compliant_inspected": 3315.789473684211,
+        "trader_burden_usd": 828947.3684210527,
+        "ci": {
+          "detection_rate": [
+            0.7714225181598062,
+            0.903282956565913
+          ],
+          "cost_per_detection_usd": [
+            1505.6192546583852,
+            1762.9768009768013
+          ]
+        }
+      },
+      "cargolens": {
+        "strategy": "cargolens",
+        "label": "CargoLens (full)",
+        "budget": 0.05,
+        "prevalence": 0.02,
+        "detection_rate": 0.9172932330827068,
+        "inspections": 5000.0,
+        "detections": 1834.5864661654136,
+        "hit_rate": 0.36691729323308275,
+        "seizures_prohibited": 375.9398496240602,
+        "revenue_usd": 46494012.443444,
+        "screening_hours": 2500.0,
+        "agency_cost_usd": 2720000.0,
+        "cost_per_detection_usd": 1482.622950819672,
+        "net_benefit_usd": 43774012.443444,
+        "compliant_inspected": 3165.4135338345864,
+        "trader_burden_usd": 791353.3834586466,
+        "ci": {
+          "detection_rate": [
+            0.8652482269503547,
+            0.960015748031496
+          ],
+          "cost_per_detection_usd": [
+            1416.643442622951,
+            1571.8032786885244
+          ]
+        }
+      }
+    },
+    "stress": {
+      "random": {
+        "strategy": "random",
+        "label": "Random selection",
+        "budget": 0.05,
+        "prevalence": 0.02,
+        "detection_rate": 0.05944055944055944,
+        "inspections": 5000.0,
+        "detections": 118.88111888111888,
+        "hit_rate": 0.023776223776223775,
+        "seizures_prohibited": 27.97202797202797,
+        "revenue_usd": 3420427.8907716544,
+        "screening_hours": 6666.666666666667,
+        "agency_cost_usd": 2766666.6666666665,
+        "cost_per_detection_usd": 23272.549019607843,
+        "net_benefit_usd": 653761.2241049879,
+        "compliant_inspected": 4881.118881118881,
+        "trader_burden_usd": 1220279.7202797204,
+        "ci": {
+          "detection_rate": [
+            0.03224108658743633,
+            0.08697238971754996
+          ],
+          "cost_per_detection_usd": [
+            15905.451388888889,
+            42906.38888888886
+          ]
+        }
+      },
+      "context_only": {
+        "strategy": "context_only",
+        "label": "Trader/route targeting",
+        "budget": 0.05,
+        "prevalence": 0.02,
+        "detection_rate": 0.36713286713286714,
+        "inspections": 5000.0,
+        "detections": 734.2657342657343,
+        "hit_rate": 0.14685314685314685,
+        "seizures_prohibited": 167.83216783216784,
+        "revenue_usd": 17743576.944784395,
+        "screening_hours": 6666.666666666667,
+        "agency_cost_usd": 2766666.6666666665,
+        "cost_per_detection_usd": 3767.9365079365075,
+        "net_benefit_usd": 14976910.27811773,
+        "compliant_inspected": 4265.734265734266,
+        "trader_burden_usd": 1066433.5664335666,
+        "ci": {
+          "detection_rate": [
+            0.2876130004304778,
+            0.42240643802647404
+          ],
+          "cost_per_detection_usd": [
+            3274.887357830271,
+            4809.704123229084
+          ]
+        }
+      },
+      "rules_only": {
+        "strategy": "rules_only",
+        "label": "Rules only (flag count)",
+        "budget": 0.05,
+        "prevalence": 0.02,
+        "detection_rate": 0.5594405594405595,
+        "inspections": 5000.0,
+        "detections": 1118.881118881119,
+        "hit_rate": 0.22377622377622378,
+        "seizures_prohibited": 230.76923076923077,
+        "revenue_usd": 45917060.50991515,
+        "screening_hours": 2500.0,
+        "agency_cost_usd": 2720000.0,
+        "cost_per_detection_usd": 2431.0,
+        "net_benefit_usd": 43197060.50991515,
+        "compliant_inspected": 3881.1188811188813,
+        "trader_burden_usd": 970279.7202797204,
+        "ci": {
+          "detection_rate": [
+            0.508810740860563,
+            0.6280997135696383
+          ],
+          "cost_per_detection_usd": [
+            2165.261482711762,
+            2672.902550686723
+          ]
+        }
+      },
+      "scan_paper": {
+        "strategy": "scan_paper",
+        "label": "Scan + paper ML (no context)",
+        "budget": 0.05,
+        "prevalence": 0.02,
+        "detection_rate": 0.6118881118881119,
+        "inspections": 5000.0,
+        "detections": 1223.7762237762238,
+        "hit_rate": 0.24475524475524477,
+        "seizures_prohibited": 279.72027972027973,
+        "revenue_usd": 45757765.843342245,
+        "screening_hours": 2500.0,
+        "agency_cost_usd": 2720000.0,
+        "cost_per_detection_usd": 2222.6285714285714,
+        "net_benefit_usd": 43037765.843342245,
+        "compliant_inspected": 3776.2237762237764,
+        "trader_burden_usd": 944055.9440559441,
+        "ci": {
+          "detection_rate": [
+            0.5525423728813559,
+            0.6655223004694836
+          ],
+          "cost_per_detection_usd": [
+            2043.5079365079366,
+            2461.349693251534
+          ]
+        }
+      },
+      "cargolens": {
+        "strategy": "cargolens",
+        "label": "CargoLens (full)",
+        "budget": 0.05,
+        "prevalence": 0.02,
+        "detection_rate": 0.6608391608391607,
+        "inspections": 5000.0,
+        "detections": 1321.6783216783215,
+        "hit_rate": 0.2643356643356643,
+        "seizures_prohibited": 272.7272727272727,
+        "revenue_usd": 48537515.14850332,
+        "screening_hours": 2500.0,
+        "agency_cost_usd": 2720000.0,
+        "cost_per_detection_usd": 2057.989417989418,
+        "net_benefit_usd": 45817515.14850332,
+        "compliant_inspected": 3678.3216783216785,
+        "trader_burden_usd": 919580.4195804197,
+        "ci": {
+          "detection_rate": [
+            0.5895839319923373,
+            0.7203040861577447
+          ],
+          "cost_per_detection_usd": [
+            1888.091552929037,
+            2306.712758226928
+          ]
+        }
+      }
+    }
+  },
+  "equal_detection": {
+    "standard": {
+      "random": {
+        "0.8": {
+          "budget": 0.8470966495467778,
+          "inspections": 84709.66495467778,
+          "agency_cost_usd": 42621499.14400555,
+          "trader_burden_usd": 20775160.5995717,
+          "net_benefit_usd": -5427745.532439671
+        },
+        "0.9": {
+          "budget": 0.886824556036771,
+          "inspections": 88682.4556036771,
+          "agency_cost_usd": 44607894.46850521,
+          "trader_burden_usd": 21719486.0813704,
+          "net_benefit_usd": -1328896.7192504853
+        }
+      },
+      "context_only": {
+        "0.8": {
+          "budget": 0.5113364782405698,
+          "inspections": 51133.647824056985,
+          "agency_cost_usd": 25833490.57869516,
+          "trader_burden_usd": 12381156.316916501,
+          "net_benefit_usd": 12362024.676822368
+        },
+        "0.9": {
+          "budget": 0.6769744489703918,
+          "inspections": 67697.44489703918,
+          "agency_cost_usd": 34115389.11518625,
+          "trader_burden_usd": 16473233.404710926,
+          "net_benefit_usd": 7943871.841365062
+        }
+      },
+      "rules_only": {
+        "0.8": {
+          "budget": 0.04127223841187553,
+          "inspections": 4127.223841187553,
+          "agency_cost_usd": 2283611.9205937767,
+          "trader_burden_usd": 629550.3211991439,
+          "net_benefit_usd": 33868198.378761575
+        },
+        "0.9": {
+          "budget": 0.2677667401909485,
+          "inspections": 26776.674019094848,
+          "agency_cost_usd": 13608337.009547424,
+          "trader_burden_usd": 6243040.6852248395,
+          "net_benefit_usd": 29967993.581809472
+        }
+      },
+      "scan_paper": {
+        "0.8": {
+          "budget": 0.032878234129220286,
+          "inspections": 3287.8234129220286,
+          "agency_cost_usd": 1863911.7064610142,
+          "trader_burden_usd": 419700.21413276275,
+          "net_benefit_usd": 37006355.1954941
+        },
+        "0.9": {
+          "budget": 0.08519714704319689,
+          "inspections": 8519.71470431969,
+          "agency_cost_usd": 4479857.352159845,
+          "trader_burden_usd": 1678800.85653105,
+          "net_benefit_usd": 41841769.389472805
+        }
+      },
+      "cargolens": {
+        "0.8": {
+          "budget": 0.022385728775901226,
+          "inspections": 2238.5728775901225,
+          "agency_cost_usd": 1339286.4387950613,
+          "trader_burden_usd": 157387.58029978623,
+          "net_benefit_usd": 37530980.463160045
+        },
+        "0.9": {
+          "budget": 0.039030123488593006,
+          "inspections": 3903.012348859301,
+          "agency_cost_usd": 2171506.1744296504,
+          "trader_burden_usd": 524625.267665953,
+          "net_benefit_usd": 43097215.06652537
+        }
+      }
+    },
+    "stress": {
+      "random": {
+        "0.8": {
+          "budget": 0.7683698344489146,
+          "inspections": 76836.98344489146,
+          "agency_cost_usd": 38685158.3891124,
+          "trader_burden_usd": 18808896.210873216,
+          "net_benefit_usd": 7965481.168692902
+        },
+        "0.9": {
+          "budget": 0.9011721063121412,
+          "inspections": 90117.21063121411,
+          "agency_cost_usd": 45325271.98227372,
+          "trader_burden_usd": 22078253.706754576,
+          "net_benefit_usd": 4663780.534775056
+        }
+      },
+      "context_only": {
+        "0.8": {
+          "budget": 0.5504126680568198,
+          "inspections": 55041.266805681975,
+          "agency_cost_usd": 27787300.069507655,
+          "trader_burden_usd": 13359967.051070843,
+          "net_benefit_usd": 14135433.93136188
+        },
+        "0.9": {
+          "budget": 0.7259991244340515,
+          "inspections": 72599.91244340515,
+          "agency_cost_usd": 36566622.88836924,
+          "trader_burden_usd": 17698929.159802336,
+          "net_benefit_usd": 11359389.41207844
+        }
+      },
+      "rules_only": {
+        "0.8": {
+          "budget": 0.48986901072568284,
+          "inspections": 48986.90107256828,
+          "agency_cost_usd": 24713450.53628414,
+          "trader_burden_usd": 11846375.61779242,
+          "net_benefit_usd": 27973620.76581195
+        },
+        "0.9": {
+          "budget": 0.7001671639727662,
+          "inspections": 70016.71639727663,
+          "agency_cost_usd": 35228358.19863831,
+          "trader_burden_usd": 17053130.14827021,
+          "net_benefit_usd": 18036747.871641397
+        }
+      },
+      "scan_paper": {
+        "0.8": {
+          "budget": 0.1395230469695048,
+          "inspections": 13952.30469695048,
+          "agency_cost_usd": 7196152.34847524,
+          "trader_burden_usd": 3087726.5238879696,
+          "net_benefit_usd": 45078373.396052085
+        },
+        "0.9": {
+          "budget": 0.33529072245711405,
+          "inspections": 33529.0722457114,
+          "agency_cost_usd": 16984536.1228557,
+          "trader_burden_usd": 7931219.110378899,
+          "net_benefit_usd": 36220209.85196947
+        }
+      },
+      "cargolens": {
+        "0.8": {
+          "budget": 0.11772733033029567,
+          "inspections": 11772.733033029566,
+          "agency_cost_usd": 6106366.516514783,
+          "trader_burden_usd": 2542833.6079077413,
+          "net_benefit_usd": 45899148.45229195
+        },
+        "0.9": {
+          "budget": 0.2658673287174107,
+          "inspections": 26586.73287174107,
+          "agency_cost_usd": 13513366.435870536,
+          "trader_burden_usd": 6195634.266886316,
+          "net_benefit_usd": 39751739.63440918
+        }
+      }
+    }
+  },
+  "prevalence_sweep": {
+    "standard": {
+      "random": [
+        {
+          "strategy": "random",
+          "label": "Random selection",
+          "budget": 0.05,
+          "prevalence": 0.005,
+          "detection_rate": 0.04511278195488722,
+          "inspections": 5000.0,
+          "detections": 22.556390977443613,
+          "hit_rate": 0.004511278195488723,
+          "seizures_prohibited": 3.759398496240602,
+          "revenue_usd": 374322.38226100075,
+          "screening_hours": 6666.666666666667,
+          "agency_cost_usd": 2766666.6666666665,
+          "cost_per_detection_usd": 122655.55555555553,
+          "net_benefit_usd": -2392344.284405666,
+          "compliant_inspected": 4977.443609022556,
+          "trader_burden_usd": 1244360.902255639
+        },
+        {
+          "strategy": "random",
+          "label": "Random selection",
+          "budget": 0.05,
+          "prevalence": 0.01,
+          "detection_rate": 0.045112781954887216,
+          "inspections": 5000.0,
+          "detections": 45.11278195488722,
+          "hit_rate": 0.009022556390977444,
+          "seizures_prohibited": 7.518796992481203,
+          "revenue_usd": 748644.7645220014,
+          "screening_hours": 6666.666666666667,
+          "agency_cost_usd": 2766666.6666666665,
+          "cost_per_detection_usd": 61327.777777777774,
+          "net_benefit_usd": -2018021.9021446651,
+          "compliant_inspected": 4954.887218045113,
+          "trader_burden_usd": 1238721.8045112782
+        },
+        {
+          "strategy": "random",
+          "label": "Random selection",
+          "budget": 0.05,
+          "prevalence": 0.02,
+          "detection_rate": 0.045112781954887216,
+          "inspections": 5000.0,
+          "detections": 90.22556390977444,
+          "hit_rate": 0.01804511278195489,
+          "seizures_prohibited": 15.037593984962406,
+          "revenue_usd": 1497289.5290440028,
+          "screening_hours": 6666.666666666667,
+          "agency_cost_usd": 2766666.6666666665,
+          "cost_per_detection_usd": 30663.888888888887,
+          "net_benefit_usd": -1269377.1376226638,
+          "compliant_inspected": 4909.774436090225,
+          "trader_burden_usd": 1227443.6090225563
+        },
+        {
+          "strategy": "random",
+          "label": "Random selection",
+          "budget": 0.05,
+          "prevalence": 0.03,
+          "detection_rate": 0.04511278195488722,
+          "inspections": 5000.0,
+          "detections": 135.33834586466168,
+          "hit_rate": 0.027067669172932334,
+          "seizures_prohibited": 22.556390977443613,
+          "revenue_usd": 2245934.293566005,
+          "screening_hours": 6666.666666666667,
+          "agency_cost_usd": 2766666.6666666665,
+          "cost_per_detection_usd": 20442.592592592588,
+          "net_benefit_usd": -520732.3731006617,
+          "compliant_inspected": 4864.661654135339,
+          "trader_burden_usd": 1216165.4135338347
+        },
+        {
+          "strategy": "random",
+          "label": "Random selection",
+          "budget": 0.05,
+          "prevalence": 0.05,
+          "detection_rate": 0.04511278195488722,
+          "inspections": 5000.0,
+          "detections": 225.56390977443613,
+          "hit_rate": 0.04511278195488722,
+          "seizures_prohibited": 37.59398496240602,
+          "revenue_usd": 3743223.822610008,
+          "screening_hours": 6666.666666666667,
+          "agency_cost_usd": 2766666.6666666665,
+          "cost_per_detection_usd": 12265.555555555553,
+          "net_benefit_usd": 976557.1559433416,
+          "compliant_inspected": 4774.436090225564,
+          "trader_burden_usd": 1193609.022556391
+        }
+      ],
+      "context_only": [
+        {
+          "strategy": "context_only",
+          "label": "Trader/route targeting",
+          "budget": 0.05,
+          "prevalence": 0.005,
+          "detection_rate": 0.30827067669172936,
+          "inspections": 5000.0,
+          "detections": 154.13533834586468,
+          "hit_rate": 0.030827067669172935,
+          "seizures_prohibited": 26.315789473684216,
+          "revenue_usd": 3374353.4184280825,
+          "screening_hours": 6666.666666666667,
+          "agency_cost_usd": 2766666.6666666665,
+          "cost_per_detection_usd": 17949.593495934954,
+          "net_benefit_usd": 607686.751761416,
+          "compliant_inspected": 4845.8646616541355,
+          "trader_burden_usd": 1211466.1654135338
+        },
+        {
+          "strategy": "context_only",
+          "label": "Trader/route targeting",
+          "budget": 0.05,
+          "prevalence": 0.01,
+          "detection_rate": 0.3082706766917293,
+          "inspections": 5000.0,
+          "detections": 308.2706766917293,
+          "hit_rate": 0.061654135338345864,
+          "seizures_prohibited": 52.631578947368425,
+          "revenue_usd": 6748706.836856163,
+          "screening_hours": 6666.666666666667,
+          "agency_cost_usd": 2766666.6666666665,
+          "cost_per_detection_usd": 8974.796747967479,
+          "net_benefit_usd": 3982040.1701894966,
+          "compliant_inspected": 4691.729323308271,
+          "trader_burden_usd": 1172932.3308270678
+        },
+        {
+          "strategy": "context_only",
+          "label": "Trader/route targeting",
+          "budget": 0.05,
+          "prevalence": 0.02,
+          "detection_rate": 0.30827067669172936,
+          "inspections": 5000.0,
+          "detections": 616.5413533834587,
+          "hit_rate": 0.12330827067669174,
+          "seizures_prohibited": 105.26315789473686,
+          "revenue_usd": 13497413.67371233,
+          "screening_hours": 6666.666666666667,
+          "agency_cost_usd": 2766666.6666666665,
+          "cost_per_detection_usd": 4487.398373983739,
+          "net_benefit_usd": 10730747.007045664,
+          "compliant_inspected": 4383.458646616541,
+          "trader_burden_usd": 1095864.6616541352
+        },
+        {
+          "strategy": "context_only",
+          "label": "Trader/route targeting",
+          "budget": 0.05,
+          "prevalence": 0.03,
+          "detection_rate": 0.30075187969924816,
+          "inspections": 5000.0,
+          "detections": 902.2556390977445,
+          "hit_rate": 0.1804511278195489,
+          "seizures_prohibited": 157.8947368421053,
+          "revenue_usd": 19327152.10870176,
+          "screening_hours": 6666.666666666667,
+          "agency_cost_usd": 2766666.6666666665,
+          "cost_per_detection_usd": 3066.3888888888882,
+          "net_benefit_usd": 16560485.442035096,
+          "compliant_inspected": 4097.744360902256,
+          "trader_burden_usd": 1024436.090225564
+        },
+        {
+          "strategy": "context_only",
+          "label": "Trader/route targeting",
+          "budget": 0.05,
+          "prevalence": 0.05,
+          "detection_rate": 0.29323308270676696,
+          "inspections": 5000.0,
+          "detections": 1466.1654135338347,
+          "hit_rate": 0.29323308270676696,
+          "seizures_prohibited": 225.56390977443613,
+          "revenue_usd": 32211920.181169603,
+          "screening_hours": 6666.666666666667,
+          "agency_cost_usd": 2766666.6666666665,
+          "cost_per_detection_usd": 1887.0085470085469,
+          "net_benefit_usd": 29445253.514502935,
+          "compliant_inspected": 3533.834586466165,
+          "trader_burden_usd": 883458.6466165413
+        }
+      ],
+      "rules_only": [
+        {
+          "strategy": "rules_only",
+          "label": "Rules only (flag count)",
+          "budget": 0.05,
+          "prevalence": 0.005,
+          "detection_rate": 0.849624060150376,
+          "inspections": 5000.0,
+          "detections": 424.812030075188,
+          "hit_rate": 0.0849624060150376,
+          "seizures_prohibited": 97.74436090225564,
+          "revenue_usd": 9956920.976705572,
+          "screening_hours": 2500.0,
+          "agency_cost_usd": 2720000.0,
+          "cost_per_detection_usd": 6402.831858407079,
+          "net_benefit_usd": 7236920.976705572,
+          "compliant_inspected": 4575.187969924812,
+          "trader_burden_usd": 1143796.992481203
+        },
+        {
+          "strategy": "rules_only",
+          "label": "Rules only (flag count)",
+          "budget": 0.05,
+          "prevalence": 0.01,
+          "detection_rate": 0.8421052631578948,
+          "inspections": 5000.0,
+          "detections": 842.1052631578948,
+          "hit_rate": 0.16842105263157897,
+          "seizures_prohibited": 195.4887218045113,
+          "revenue_usd": 19607519.152788896,
+          "screening_hours": 2500.0,
+          "agency_cost_usd": 2720000.0,
+          "cost_per_detection_usd": 3229.9999999999995,
+          "net_benefit_usd": 16887519.152788896,
+          "compliant_inspected": 4157.894736842105,
+          "trader_burden_usd": 1039473.6842105263
+        },
+        {
+          "strategy": "rules_only",
+          "label": "Rules only (flag count)",
+          "budget": 0.05,
+          "prevalence": 0.02,
+          "detection_rate": 0.8345864661654135,
+          "inspections": 5000.0,
+          "detections": 1669.172932330827,
+          "hit_rate": 0.33383458646616543,
+          "seizures_prohibited": 390.97744360902254,
+          "revenue_usd": 38602392.7043333,
+          "screening_hours": 2500.0,
+          "agency_cost_usd": 2720000.0,
+          "cost_per_detection_usd": 1629.5495495495495,
+          "net_benefit_usd": 35882392.7043333,
+          "compliant_inspected": 3330.8270676691727,
+          "trader_burden_usd": 832706.7669172932
+        },
+        {
+          "strategy": "rules_only",
+          "label": "Rules only (flag count)",
+          "budget": 0.05,
+          "prevalence": 0.03,
+          "detection_rate": 0.81203007518797,
+          "inspections": 5000.0,
+          "detections": 2436.09022556391,
+          "hit_rate": 0.48721804511278194,
+          "seizures_prohibited": 586.4661654135338,
+          "revenue_usd": 55146683.85089977,
+          "screening_hours": 2500.0,
+          "agency_cost_usd": 2720000.0,
+          "cost_per_detection_usd": 1116.5432098765432,
+          "net_benefit_usd": 52426683.85089977,
+          "compliant_inspected": 2563.90977443609,
+          "trader_burden_usd": 640977.4436090225
+        },
+        {
+          "strategy": "rules_only",
+          "label": "Rules only (flag count)",
+          "budget": 0.05,
+          "prevalence": 0.05,
+          "detection_rate": 0.7819548872180451,
+          "inspections": 5000.0,
+          "detections": 3909.774436090225,
+          "hit_rate": 0.7819548872180451,
+          "seizures_prohibited": 939.8496240601503,
+          "revenue_usd": 88665979.05260797,
+          "screening_hours": 2500.0,
+          "agency_cost_usd": 2720000.0,
+          "cost_per_detection_usd": 695.6923076923077,
+          "net_benefit_usd": 85945979.05260797,
+          "compliant_inspected": 1090.2255639097748,
+          "trader_burden_usd": 272556.3909774437
+        }
+      ],
+      "cargolens": [
+        {
+          "strategy": "cargolens",
+          "label": "CargoLens (full)",
+          "budget": 0.05,
+          "prevalence": 0.005,
+          "detection_rate": 0.9323308270676692,
+          "inspections": 5000.0,
+          "detections": 466.1654135338346,
+          "hit_rate": 0.09323308270676693,
+          "seizures_prohibited": 93.98496240601504,
+          "revenue_usd": 11794857.780439042,
+          "screening_hours": 2500.0,
+          "agency_cost_usd": 2720000.0,
+          "cost_per_detection_usd": 5834.838709677419,
+          "net_benefit_usd": 9074857.780439042,
+          "compliant_inspected": 4533.834586466165,
+          "trader_burden_usd": 1133458.6466165413
+        },
+        {
+          "strategy": "cargolens",
+          "label": "CargoLens (full)",
+          "budget": 0.05,
+          "prevalence": 0.01,
+          "detection_rate": 0.9172932330827068,
+          "inspections": 5000.0,
+          "detections": 917.2932330827068,
+          "hit_rate": 0.18345864661654138,
+          "seizures_prohibited": 187.9699248120301,
+          "revenue_usd": 23247006.221722,
+          "screening_hours": 2500.0,
+          "agency_cost_usd": 2720000.0,
+          "cost_per_detection_usd": 2965.245901639344,
+          "net_benefit_usd": 20527006.221722,
+          "compliant_inspected": 4082.706766917293,
+          "trader_burden_usd": 1020676.6917293232
+        },
+        {
+          "strategy": "cargolens",
+          "label": "CargoLens (full)",
+          "budget": 0.05,
+          "prevalence": 0.02,
+          "detection_rate": 0.9172932330827068,
+          "inspections": 5000.0,
+          "detections": 1834.5864661654136,
+          "hit_rate": 0.36691729323308275,
+          "seizures_prohibited": 375.9398496240602,
+          "revenue_usd": 46494012.443444,
+          "screening_hours": 2500.0,
+          "agency_cost_usd": 2720000.0,
+          "cost_per_detection_usd": 1482.622950819672,
+          "net_benefit_usd": 43774012.443444,
+          "compliant_inspected": 3165.4135338345864,
+          "trader_burden_usd": 791353.3834586466
+        },
+        {
+          "strategy": "cargolens",
+          "label": "CargoLens (full)",
+          "budget": 0.05,
+          "prevalence": 0.03,
+          "detection_rate": 0.9022556390977445,
+          "inspections": 5000.0,
+          "detections": 2706.7669172932337,
+          "hit_rate": 0.5413533834586467,
+          "seizures_prohibited": 563.9097744360904,
+          "revenue_usd": 67903081.86143254,
+          "screening_hours": 2500.0,
+          "agency_cost_usd": 2720000.0,
+          "cost_per_detection_usd": 1004.8888888888887,
+          "net_benefit_usd": 65183081.86143254,
+          "compliant_inspected": 2293.2330827067663,
+          "trader_burden_usd": 573308.2706766916
+        },
+        {
+          "strategy": "cargolens",
+          "label": "CargoLens (full)",
+          "budget": 0.05,
+          "prevalence": 0.05,
+          "detection_rate": 0.8571428571428572,
+          "inspections": 5000.0,
+          "detections": 4285.714285714286,
+          "hit_rate": 0.8571428571428572,
+          "seizures_prohibited": 939.8496240601504,
+          "revenue_usd": 105264701.52497225,
+          "screening_hours": 2500.0,
+          "agency_cost_usd": 2720000.0,
+          "cost_per_detection_usd": 634.6666666666666,
+          "net_benefit_usd": 102544701.52497225,
+          "compliant_inspected": 714.2857142857138,
+          "trader_burden_usd": 178571.42857142843
+        }
+      ]
+    },
+    "stress": {
+      "random": [
+        {
+          "strategy": "random",
+          "label": "Random selection",
+          "budget": 0.05,
+          "prevalence": 0.005,
+          "detection_rate": 0.05944055944055943,
+          "inspections": 5000.0,
+          "detections": 29.720279720279716,
+          "hit_rate": 0.005944055944055943,
+          "seizures_prohibited": 6.993006993006992,
+          "revenue_usd": 855106.9726929136,
+          "screening_hours": 6666.666666666667,
+          "agency_cost_usd": 2766666.6666666665,
+          "cost_per_detection_usd": 93090.19607843139,
+          "net_benefit_usd": -1911559.693973753,
+          "compliant_inspected": 4970.27972027972,
+          "trader_burden_usd": 1242569.93006993
+        },
+        {
+          "strategy": "random",
+          "label": "Random selection",
+          "budget": 0.05,
+          "prevalence": 0.01,
+          "detection_rate": 0.05944055944055944,
+          "inspections": 5000.0,
+          "detections": 59.44055944055944,
+          "hit_rate": 0.011888111888111888,
+          "seizures_prohibited": 13.986013986013985,
+          "revenue_usd": 1710213.9453858272,
+          "screening_hours": 6666.666666666667,
+          "agency_cost_usd": 2766666.6666666665,
+          "cost_per_detection_usd": 46545.098039215685,
+          "net_benefit_usd": -1056452.7212808393,
+          "compliant_inspected": 4940.55944055944,
+          "trader_burden_usd": 1235139.86013986
+        },
+        {
+          "strategy": "random",
+          "label": "Random selection",
+          "budget": 0.05,
+          "prevalence": 0.02,
+          "detection_rate": 0.05944055944055944,
+          "inspections": 5000.0,
+          "detections": 118.88111888111888,
+          "hit_rate": 0.023776223776223775,
+          "seizures_prohibited": 27.97202797202797,
+          "revenue_usd": 3420427.8907716544,
+          "screening_hours": 6666.666666666667,
+          "agency_cost_usd": 2766666.6666666665,
+          "cost_per_detection_usd": 23272.549019607843,
+          "net_benefit_usd": 653761.2241049879,
+          "compliant_inspected": 4881.118881118881,
+          "trader_burden_usd": 1220279.7202797204
+        },
+        {
+          "strategy": "random",
+          "label": "Random selection",
+          "budget": 0.05,
+          "prevalence": 0.03,
+          "detection_rate": 0.05944055944055944,
+          "inspections": 5000.0,
+          "detections": 178.32167832167832,
+          "hit_rate": 0.03566433566433566,
+          "seizures_prohibited": 41.95804195804196,
+          "revenue_usd": 5130641.836157482,
+          "screening_hours": 6666.666666666667,
+          "agency_cost_usd": 2766666.6666666665,
+          "cost_per_detection_usd": 15515.03267973856,
+          "net_benefit_usd": 2363975.1694908156,
+          "compliant_inspected": 4821.6783216783215,
+          "trader_burden_usd": 1205419.5804195805
+        },
+        {
+          "strategy": "random",
+          "label": "Random selection",
+          "budget": 0.05,
+          "prevalence": 0.05,
+          "detection_rate": 0.05944055944055943,
+          "inspections": 5000.0,
+          "detections": 297.20279720279717,
+          "hit_rate": 0.05944055944055943,
+          "seizures_prohibited": 69.93006993006992,
+          "revenue_usd": 8551069.726929136,
+          "screening_hours": 6666.666666666667,
+          "agency_cost_usd": 2766666.6666666665,
+          "cost_per_detection_usd": 9309.019607843138,
+          "net_benefit_usd": 5784403.06026247,
+          "compliant_inspected": 4702.797202797203,
+          "trader_burden_usd": 1175699.3006993006
+        }
+      ],
+      "context_only": [
+        {
+          "strategy": "context_only",
+          "label": "Trader/route targeting",
+          "budget": 0.05,
+          "prevalence": 0.005,
+          "detection_rate": 0.37412587412587406,
+          "inspections": 5000.0,
+          "detections": 187.06293706293704,
+          "hit_rate": 0.037412587412587406,
+          "seizures_prohibited": 41.95804195804195,
+          "revenue_usd": 4630481.93675026,
+          "screening_hours": 6666.666666666667,
+          "agency_cost_usd": 2766666.6666666665,
+          "cost_per_detection_usd": 14790.031152647976,
+          "net_benefit_usd": 1863815.2700835937,
+          "compliant_inspected": 4812.937062937063,
+          "trader_burden_usd": 1203234.2657342658
+        },
+        {
+          "strategy": "context_only",
+          "label": "Trader/route targeting",
+          "budget": 0.05,
+          "prevalence": 0.01,
+          "detection_rate": 0.37412587412587417,
+          "inspections": 5000.0,
+          "detections": 374.1258741258742,
+          "hit_rate": 0.07482517482517484,
+          "seizures_prohibited": 83.91608391608393,
+          "revenue_usd": 9260963.873500522,
+          "screening_hours": 6666.666666666667,
+          "agency_cost_usd": 2766666.6666666665,
+          "cost_per_detection_usd": 7395.015576323985,
+          "net_benefit_usd": 6494297.206833856,
+          "compliant_inspected": 4625.874125874126,
+          "trader_burden_usd": 1156468.5314685313
+        },
+        {
+          "strategy": "context_only",
+          "label": "Trader/route targeting",
+          "budget": 0.05,
+          "prevalence": 0.02,
+          "detection_rate": 0.36713286713286714,
+          "inspections": 5000.0,
+          "detections": 734.2657342657343,
+          "hit_rate": 0.14685314685314685,
+          "seizures_prohibited": 167.83216783216784,
+          "revenue_usd": 17743576.944784395,
+          "screening_hours": 6666.666666666667,
+          "agency_cost_usd": 2766666.6666666665,
+          "cost_per_detection_usd": 3767.9365079365075,
+          "net_benefit_usd": 14976910.27811773,
+          "compliant_inspected": 4265.734265734266,
+          "trader_burden_usd": 1066433.5664335666
+        },
+        {
+          "strategy": "context_only",
+          "label": "Trader/route targeting",
+          "budget": 0.05,
+          "prevalence": 0.03,
+          "detection_rate": 0.3391608391608392,
+          "inspections": 5000.0,
+          "detections": 1017.4825174825177,
+          "hit_rate": 0.20349650349650353,
+          "seizures_prohibited": 220.27972027972032,
+          "revenue_usd": 25911424.57403436,
+          "screening_hours": 6666.666666666667,
+          "agency_cost_usd": 2766666.6666666665,
+          "cost_per_detection_usd": 2719.129438717067,
+          "net_benefit_usd": 23144757.90736769,
+          "compliant_inspected": 3982.517482517482,
+          "trader_burden_usd": 995629.3706293706
+        },
+        {
+          "strategy": "context_only",
+          "label": "Trader/route targeting",
+          "budget": 0.05,
+          "prevalence": 0.05,
+          "detection_rate": 0.3146853146853147,
+          "inspections": 5000.0,
+          "detections": 1573.4265734265734,
+          "hit_rate": 0.3146853146853147,
+          "seizures_prohibited": 297.20279720279717,
+          "revenue_usd": 41164380.498530775,
+          "screening_hours": 6666.666666666667,
+          "agency_cost_usd": 2766666.6666666665,
+          "cost_per_detection_usd": 1758.3703703703702,
+          "net_benefit_usd": 38397713.83186411,
+          "compliant_inspected": 3426.5734265734263,
+          "trader_burden_usd": 856643.3566433566
+        }
+      ],
+      "rules_only": [
+        {
+          "strategy": "rules_only",
+          "label": "Rules only (flag count)",
+          "budget": 0.05,
+          "prevalence": 0.005,
+          "detection_rate": 0.5874125874125873,
+          "inspections": 5000.0,
+          "detections": 293.70629370629365,
+          "hit_rate": 0.05874125874125873,
+          "seizures_prohibited": 57.69230769230768,
+          "revenue_usd": 11645756.441863924,
+          "screening_hours": 2500.0,
+          "agency_cost_usd": 2720000.0,
+          "cost_per_detection_usd": 9260.952380952383,
+          "net_benefit_usd": 8925756.441863924,
+          "compliant_inspected": 4706.293706293706,
+          "trader_burden_usd": 1176573.4265734265
+        },
+        {
+          "strategy": "rules_only",
+          "label": "Rules only (flag count)",
+          "budget": 0.05,
+          "prevalence": 0.01,
+          "detection_rate": 0.5874125874125875,
+          "inspections": 5000.0,
+          "detections": 587.4125874125875,
+          "hit_rate": 0.1174825174825175,
+          "seizures_prohibited": 115.3846153846154,
+          "revenue_usd": 23291512.88372786,
+          "screening_hours": 2500.0,
+          "agency_cost_usd": 2720000.0,
+          "cost_per_detection_usd": 4630.47619047619,
+          "net_benefit_usd": 20571512.88372786,
+          "compliant_inspected": 4412.5874125874125,
+          "trader_burden_usd": 1103146.8531468532
+        },
+        {
+          "strategy": "rules_only",
+          "label": "Rules only (flag count)",
+          "budget": 0.05,
+          "prevalence": 0.02,
+          "detection_rate": 0.5594405594405595,
+          "inspections": 5000.0,
+          "detections": 1118.881118881119,
+          "hit_rate": 0.22377622377622378,
+          "seizures_prohibited": 230.76923076923077,
+          "revenue_usd": 45917060.50991515,
+          "screening_hours": 2500.0,
+          "agency_cost_usd": 2720000.0,
+          "cost_per_detection_usd": 2431.0,
+          "net_benefit_usd": 43197060.50991515,
+          "compliant_inspected": 3881.1188811188813,
+          "trader_burden_usd": 970279.7202797204
+        },
+        {
+          "strategy": "rules_only",
+          "label": "Rules only (flag count)",
+          "budget": 0.05,
+          "prevalence": 0.03,
+          "detection_rate": 0.5594405594405594,
+          "inspections": 5000.0,
+          "detections": 1678.321678321678,
+          "hit_rate": 0.3356643356643356,
+          "seizures_prohibited": 346.1538461538461,
+          "revenue_usd": 68875590.7648727,
+          "screening_hours": 2500.0,
+          "agency_cost_usd": 2720000.0,
+          "cost_per_detection_usd": 1620.666666666667,
+          "net_benefit_usd": 66155590.7648727,
+          "compliant_inspected": 3321.678321678322,
+          "trader_burden_usd": 830419.5804195805
+        },
+        {
+          "strategy": "rules_only",
+          "label": "Rules only (flag count)",
+          "budget": 0.05,
+          "prevalence": 0.05,
+          "detection_rate": 0.5594405594405595,
+          "inspections": 5000.0,
+          "detections": 2797.2027972027972,
+          "hit_rate": 0.5594405594405595,
+          "seizures_prohibited": 576.9230769230769,
+          "revenue_usd": 114792651.27478784,
+          "screening_hours": 2500.0,
+          "agency_cost_usd": 2720000.0,
+          "cost_per_detection_usd": 972.4,
+          "net_benefit_usd": 112072651.27478784,
+          "compliant_inspected": 2202.7972027972028,
+          "trader_burden_usd": 550699.3006993007
+        }
+      ],
+      "cargolens": [
+        {
+          "strategy": "cargolens",
+          "label": "CargoLens (full)",
+          "budget": 0.05,
+          "prevalence": 0.005,
+          "detection_rate": 0.6853146853146852,
+          "inspections": 5000.0,
+          "detections": 342.6573426573426,
+          "hit_rate": 0.06853146853146852,
+          "seizures_prohibited": 69.93006993006992,
+          "revenue_usd": 12324658.602647789,
+          "screening_hours": 2500.0,
+          "agency_cost_usd": 2720000.0,
+          "cost_per_detection_usd": 7937.959183673471,
+          "net_benefit_usd": 9604658.602647789,
+          "compliant_inspected": 4657.342657342658,
+          "trader_burden_usd": 1164335.6643356644
+        },
+        {
+          "strategy": "cargolens",
+          "label": "CargoLens (full)",
+          "budget": 0.05,
+          "prevalence": 0.01,
+          "detection_rate": 0.6783216783216783,
+          "inspections": 5000.0,
+          "detections": 678.3216783216783,
+          "hit_rate": 0.13566433566433567,
+          "seizures_prohibited": 139.86013986013984,
+          "revenue_usd": 24541380.107567407,
+          "screening_hours": 2500.0,
+          "agency_cost_usd": 2720000.0,
+          "cost_per_detection_usd": 4009.896907216495,
+          "net_benefit_usd": 21821380.107567407,
+          "compliant_inspected": 4321.6783216783215,
+          "trader_burden_usd": 1080419.5804195805
+        },
+        {
+          "strategy": "cargolens",
+          "label": "CargoLens (full)",
+          "budget": 0.05,
+          "prevalence": 0.02,
+          "detection_rate": 0.6608391608391607,
+          "inspections": 5000.0,
+          "detections": 1321.6783216783215,
+          "hit_rate": 0.2643356643356643,
+          "seizures_prohibited": 272.7272727272727,
+          "revenue_usd": 48537515.14850332,
+          "screening_hours": 2500.0,
+          "agency_cost_usd": 2720000.0,
+          "cost_per_detection_usd": 2057.989417989418,
+          "net_benefit_usd": 45817515.14850332,
+          "compliant_inspected": 3678.3216783216785,
+          "trader_burden_usd": 919580.4195804197
+        },
+        {
+          "strategy": "cargolens",
+          "label": "CargoLens (full)",
+          "budget": 0.05,
+          "prevalence": 0.03,
+          "detection_rate": 0.6433566433566433,
+          "inspections": 5000.0,
+          "detections": 1930.06993006993,
+          "hit_rate": 0.386013986013986,
+          "seizures_prohibited": 377.62237762237766,
+          "revenue_usd": 72397338.92278138,
+          "screening_hours": 2500.0,
+          "agency_cost_usd": 2720000.0,
+          "cost_per_detection_usd": 1409.2753623188405,
+          "net_benefit_usd": 69677338.92278138,
+          "compliant_inspected": 3069.93006993007,
+          "trader_burden_usd": 767482.5174825175
+        },
+        {
+          "strategy": "cargolens",
+          "label": "CargoLens (full)",
+          "budget": 0.05,
+          "prevalence": 0.05,
+          "detection_rate": 0.6013986013986014,
+          "inspections": 5000.0,
+          "detections": 3006.993006993007,
+          "hit_rate": 0.6013986013986014,
+          "seizures_prohibited": 594.4055944055943,
+          "revenue_usd": 116679543.92237468,
+          "screening_hours": 2500.0,
+          "agency_cost_usd": 2720000.0,
+          "cost_per_detection_usd": 904.5581395348837,
+          "net_benefit_usd": 113959543.92237468,
+          "compliant_inspected": 1993.006993006993,
+          "trader_burden_usd": 498251.7482517483
+        }
+      ]
+    }
+  },
+  "per_type_10pct": {
+    "standard": {
+      "context_only": {
+        "commercial_in_personal_effects": 0.818,
+        "concealment": 0.552,
+        "hs_misclassification": 0.517,
+        "misdeclared_goods": 0.385,
+        "undeclared_items": 0.429,
+        "underdeclared_weight": 0.458
+      },
+      "cargolens": {
+        "commercial_in_personal_effects": 0.909,
+        "concealment": 0.862,
+        "hs_misclassification": 0.966,
+        "misdeclared_goods": 1.0,
+        "undeclared_items": 1.0,
+        "underdeclared_weight": 0.875
+      }
+    },
+    "stress": {
+      "context_only": {
+        "commercial_in_personal_effects": 0.864,
+        "concealment": 0.45,
+        "hs_misclassification": 0.509,
+        "misdeclared_goods": 0.547,
+        "undeclared_items": 0.447,
+        "underdeclared_weight": 0.475
+      },
+      "cargolens": {
+        "commercial_in_personal_effects": 1.0,
+        "concealment": 0.6,
+        "hs_misclassification": 0.906,
+        "misdeclared_goods": 1.0,
+        "undeclared_items": 1.0,
+        "underdeclared_weight": 0.6
+      }
+    }
+  },
+  "advantage_base_usd": 33043265.436398335,
+  "tornado": [
+    {
+      "param": "containers_per_year",
+      "low": -16581632.718199167,
+      "high": 16581632.718199171,
+      "base_value": 100000
+    },
+    {
+      "param": "revenue_scale",
+      "low": -16498299.384865833,
+      "high": 16498299.384865828,
+      "base_value": 1.0
+    },
+    {
+      "param": "prevalence",
+      "low": -16498299.384865832,
+      "high": 15579330.982999109,
+      "base_value": 0.02
+    },
+    {
+      "param": "review_min_manual",
+      "low": -133333.3333333321,
+      "high": 133333.33333333582,
+      "base_value": 4.0
+    },
+    {
+      "param": "officer_cost_per_hour",
+      "low": -83333.33333333209,
+      "high": 83333.33333333582,
+      "base_value": 40.0
+    },
+    {
+      "param": "system_cost_usd",
+      "low": 60000.0,
+      "high": -60000.0,
+      "base_value": 120000.0
+    },
+    {
+      "param": "review_min_assisted",
+      "low": 50000.0,
+      "high": -50000.0,
+      "base_value": 1.5
+    },
+    {
+      "param": "inspection_cost_usd",
+      "low": 0.0,
+      "high": 0.0,
+      "base_value": 500.0
+    },
+    {
+      "param": "trader_delay_usd",
+      "low": 0.0,
+      "high": 0.0,
+      "base_value": 250.0
+    }
+  ],
+  "break_even_system_cost_usd": 33163265.436398335
+}

@@ -32,13 +32,13 @@ def _occupied_point(rng: np.random.Generator, d: np.ndarray, x_max: int) -> tupl
     return int(ys[i]), int(xs[i])
 
 
-def add_dense_block(rng: np.random.Generator, d: np.ndarray, cargo_end: int) -> BBox:
+def add_dense_block(rng: np.random.Generator, d: np.ndarray, cargo_end: int, strength: float = 1.0, size: float = 1.0) -> BBox:
     h, _ = d.shape
-    bh, bw = int(rng.integers(8, 22)), int(rng.integers(10, 30))
+    bh, bw = max(4, int(rng.integers(8, 22) * size)), max(5, int(rng.integers(10, 30) * size))
     cy, cx = _occupied_point(rng, d, cargo_end)
     y0 = int(np.clip(cy - bh // 2, 2, h - bh - 2))
     x0 = int(np.clip(cx - bw // 2, 2, max(3, cargo_end - bw - 2)))
-    dens = rng.uniform(70, 150)
+    dens = rng.uniform(70, 150) * strength
     block = dens * (1.0 + 0.1 * smooth_noise(rng, bh, bw, 4))
     # Rounded corners so it does not look like a perfect synthetic rectangle.
     block[0, 0] = block[0, -1] = block[-1, 0] = block[-1, -1] = 0
@@ -46,10 +46,10 @@ def add_dense_block(rng: np.random.Generator, d: np.ndarray, cargo_end: int) -> 
     return (y0, y0 + bh, x0, x0 + bw)
 
 
-def add_organic_packets(rng: np.random.Generator, d: np.ndarray, cargo_end: int) -> BBox:
+def add_organic_packets(rng: np.random.Generator, d: np.ndarray, cargo_end: int, strength: float = 1.0, size: float = 1.0) -> BBox:
     h, _ = d.shape
     pw, ph = int(rng.integers(5, 8)), int(rng.integers(3, 5))
-    nc, nr = int(rng.integers(2, 6)), int(rng.integers(2, 6))
+    nc, nr = max(1, int(rng.integers(2, 6) * size)), max(1, int(rng.integers(2, 6) * size))
     cw_, ch_ = nc * (pw + 1), nr * (ph + 1)
     # Bias towards the floor and the door end, where examiners often find rip-on/rip-off loads.
     if rng.random() < 0.5:
@@ -62,7 +62,7 @@ def add_organic_packets(rng: np.random.Generator, d: np.ndarray, cargo_end: int)
     else:
         _, cx = _occupied_point(rng, d, cargo_end)
         x0 = int(np.clip(cx - cw_ // 2, 2, max(3, cargo_end - cw_ - 2)))
-    dens = rng.uniform(18, 35)
+    dens = rng.uniform(18, 35) * strength
     for i in range(nr):
         for j in range(nc):
             yy, xx = y0 + i * (ph + 1), x0 + j * (pw + 1)
@@ -70,17 +70,17 @@ def add_organic_packets(rng: np.random.Generator, d: np.ndarray, cargo_end: int)
     return (y0, y0 + ch_, x0, x0 + cw_)
 
 
-def add_false_wall(rng: np.random.Generator, d: np.ndarray, wall_w: int) -> BBox:
+def add_false_wall(rng: np.random.Generator, d: np.ndarray, wall_w: int, strength: float = 1.0) -> BBox:
     """Fill the first `wall_w` columns (the nose) with a uniform hidden compartment.
 
     The generator reserves this space by starting the legitimate cargo after the wall.
     """
     h, _ = d.shape
     top = int(rng.integers(2, 10))
-    dens = rng.uniform(25, 50)
+    dens = rng.uniform(25, 50) * strength
     band = dens * (1.0 + 0.05 * smooth_noise(rng, h - top, wall_w, 3))
     d[top:, :wall_w] += band
-    d[top:, wall_w - 1:wall_w] += 20.0           # the fabricated panel itself
+    d[top:, wall_w - 1:wall_w] += 20.0 * strength           # the fabricated panel itself
     return (top, h, 0, wall_w)
 
 

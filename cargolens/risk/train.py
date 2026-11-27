@@ -116,6 +116,13 @@ def main(argv=None):
         false_alarms[code] = round(float(np.mean([any(f["code"] == code for f in r["flags"]) for r in clean])), 4)
     report["flags"] = {"right_flag_fires": flag_hits, "false_alarm_rate_on_clean": false_alarms}
 
+    # Keep the ablation models too, so the evaluation can score every strategy on any dataset.
+    a.out.mkdir(parents=True, exist_ok=True)
+    for vname in ("context_only", "scan_paper"):
+        vb, vfeats, _ = boosters[vname]
+        vb[: vb.best_iteration + 1].save_model(a.out / f"risk_{vname}.json")
+        (a.out / f"risk_{vname}.meta.json").write_text(json.dumps({"features": vfeats}, indent=2))
+
     # Save the deployed model with score bands set on VALIDATION (top 10% = high, next 15% = medium).
     b, feats, params = boosters["full"]
     best = b[: b.best_iteration + 1]

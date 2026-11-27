@@ -179,3 +179,31 @@ in production, API docs hidden in production, strict ID validation, and explicit
 API paths. The container is non-root, read-only and capability-free, and the database sits on an
 internal network.
 **Why:** See the threat model in docs/security.md. Each control is covered by a test or a smoke check.
+
+### D-024: Stress test evaluated WITHOUT retraining (27 Nov 2026)
+**Decision:** A second dataset (1,500 shipments, seed 777) makes fraud subtler and scans worse:
+concealments at 55% density and 70% size, under-declaration of only 7–20%, front-loaded
+misdeclarations, 85% of misclassifications with a matching description, 65% of personal-effects
+abuse in small quantities, 2× detector noise, 2× calibration drift and more mixed loads. The v2
+models are applied to it as they are.
+**Why:** Real deployments meet data that is messier than their training data. Measuring the drop
+on unseen, harder data gives the dissertation a defensible range (standard = optimistic anchor,
+stress = conservative anchor) instead of one flattering number. Retraining on it would hide the effect.
+
+### D-025: Cost model with labelled placeholders and robust revenue credit (27 Nov 2026)
+**Decision:** Strategies are compared per year for a port of 100,000 containers. Every money and
+time input is an explicit placeholder with a note (docs/evaluation.md §6), and a ±50% tornado shows
+which inputs matter. Revenue per detection is the **winsorised mean of the irregularity type**
+(capped at the 95th percentile), not the raw value of each caught shipment. Prohibited-goods
+seizures are counted, not priced.
+**Why:** Raw revenue at risk is extremely skewed (one misclassified cigarette consignment ≈ $0.9M),
+so crediting raw values let random selection look profitable by luck. Type-level credit rewards
+*which kinds* of fraud a strategy catches. Leaving seizures unpriced keeps the economic case
+conservative. Detection and hit-rate results do not depend on any placeholder.
+
+### D-026: One-command, regenerable evaluation (27 Nov 2026)
+**Decision:** `python -m cargolens.evaluation.run` produces every table, figure (PNG + SVG, validated
+palette) and the results chapter `docs/evaluation.md` from the saved models and data. Bootstrap
+intervals (400 resamples) accompany the key metrics.
+**Why:** Every number in the dissertation can be traced to code and re-created exactly, and updated
+in one step when the placeholders are replaced with sourced figures.

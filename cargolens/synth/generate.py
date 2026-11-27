@@ -78,6 +78,30 @@ class SynthConfig:
     start_date: str = "2026-09-01"
     days: int = 91
     split: tuple[float, float, float] = (0.70, 0.15, 0.15)   # chronological train / val / test
+    # Difficulty knobs (defaults = standard v2; see stress_config() for the stress test).
+    difficulty: str = "standard"
+    noise_scale: float = 1.0               # detector noise multiplier (older / poorly maintained scanner)
+    drift_sd: float = 0.04                 # scan-to-scan calibration drift
+    conceal_strength: float = 1.0          # density of concealed items (lower = closer to the host goods)
+    conceal_size: float = 1.0              # size of concealed items
+    underdeclare_range: tuple[float, float] = (0.55, 0.85)
+    front_loading_rate: float = 0.0        # misdeclared loads with genuine declared goods placed at the doors
+    hs_honest_rate: float = 0.45           # misclassifications that keep the honest description (rest altered to match the code)
+    pe_small_rate: float = 0.40            # personal-effects abuse in small, innocent-looking quantities
+
+
+def stress_config(n_shipments: int = 1500, seed: int = 777) -> SynthConfig:
+    """The stress test ("hard mode", Phase 5): the same world, but fraud is subtler, scans are noisier.
+
+    Models trained on standard v2 data are evaluated on this set WITHOUT retraining. That mimics a
+    deployed system meeting messier real-world data, and bounds how far the headline results can fall.
+    """
+    return SynthConfig(
+        n_shipments=n_shipments, seed=seed, difficulty="stress", split=(0.0, 0.0, 1.0),
+        noise_scale=2.0, drift_sd=0.08, conceal_strength=0.55, conceal_size=0.7,
+        underdeclare_range=(0.80, 0.93), front_loading_rate=0.6, hs_honest_rate=0.15,
+        pe_small_rate=0.65, mixed_load_rate=0.35,
+    )
 
 
 # ---------------------------------------------------------------------------------------
@@ -106,7 +130,8 @@ def container_id(rng: np.random.Generator) -> str:
 # ---------------------------------------------------------------------------------------
 # Scan rendering
 # ---------------------------------------------------------------------------------------
-def render_scan(rng: np.random.Generator, sections: list[dict], concealment: str | None) -> dict:
+def render_scan(rng: np.random.Generator, sections: list[dict], concealment: str | None,
+                cfg: "SynthConfig | None" = None) -> dict:
     """Render a full scan.
 
     `sections` is an ordered list from the nose (front wall, left of the image) to the doors
@@ -148,23 +173,24 @@ def render_scan(rng: np.random.Generator, sections: list[dict], concealment: str
         for s in sections:
             s["mass_kg"] *= scale
 
+    cfg = cfg or SynthConfig()
     bbox_int, anomaly_mass = None, 0.0
     if concealment:
         before = interior.copy()
         if concealment == "dense_block":
-            bbox_int = add_dense_block(rng, interior, cargo_end)
+            bbox_int = add_dense_block(rng, interior, cargo_end, cfg.conceal_strength, cfg.conceal_size)
         elif concealment == "organic_packets":
-            bbox_int = add_organic_packets(rng, interior, cargo_end)
+            bbox_int = add_organic_packets(rng, interior, cargo_end, cfg.conceal_strength, cfg.conceal_size)
         else:
-            bbox_int = add_false_wall(rng, interior, wall_w)
+            bbox_int = add_false_wall(rng, interior, wall_w, cfg.conceal_strength)
         added = interior - before
         labels[added > 1.0] = LABEL_CONCEALMENT
         anomaly_mass = float(added.sum() * ph.PIXEL_AREA_CM2 / 1000.0)
 
     full = ph.structure_map()
     full[ph.INT_TOP:ph.INT_BOTTOM, ph.INT_LEFT:ph.INT_RIGHT] += interior * material
-    mu_scale = float(rng.normal(1.0, ph.CALIBRATION_DRIFT_SD))
-    t = ph.to_transmission(full, rng, mu_scale)
+    mu_scale = float(rng.normal(1.0, cfg.drift_sd))
+    t = ph.to_transmission(full, rng, mu_scale, cfg.noise_scale)
 
     mask = np.zeros((ph.IMG_H, ph.IMG_W), np.uint8)
     mask[ph.structure_map() > 1.0] = LABEL_STRUCTURE
@@ -323,7 +349,7 @@ def generate(cfg: SynthConfig, out_dir: Path, verbose: bool = True) -> dict:
                 sections = [{"category": PE, "declared": True, "line": PE_LINE, "share": rng.uniform(0.4, 0.6)}]
                 block = None
                 if kind == "commercial_in_personal_effects":
-                    size = "small" if rng.random() < 0.4 else "large"
+                    size = "small" if rng.random() < cfg.pe_small_rate else "large"
                     extra["pe_size"] = size
                     if size == "small":       # one or two cartons of laptops: identical to an honest move
                         block = {"category": "electronics", "fixed_px": int(rng.integers(26, 40))}
@@ -346,6 +372,12 @@ def generate(cfg: SynthConfig, out_dir: Path, verbose: bool = True) -> dict:
                     actual = _choice(rng, {"electronics": 0.35, "tobacco": 0.35, "textiles": 0.15, "machinery": 0.15})
                     main = _choice(rng, MISDECLARATION_COVER[actual])
                 sections = [{"category": actual, "declared": False, "declared_as": main, "line": pick_line(rng, actual)}]
+                if cfg.front_loading_rate and rng.random() < cfg.front_loading_rate:   # no draw when off (keeps v2 reproducible)
+                    # Front-loading: genuine declared goods at the doors (what an examiner sees first),
+                    # the real goods behind them.
+                    sections[0]["share"] = rng.uniform(0.55, 0.75)
+                    sections.append({"category": main, "declared": True, "line": pick_line(rng, main),
+                                     "share": 1.0 - sections[0]["share"], "role": "front_load"})
             elif kind == "undeclared_items":
                 hidden = pick_other(rng, {main})
                 sections = [{"category": hidden, "declared": False, "line": pick_line(rng, hidden), "share": rng.uniform(0.3, 0.6)},
@@ -359,7 +391,7 @@ def generate(cfg: SynthConfig, out_dir: Path, verbose: bool = True) -> dict:
                     pairs = [ln.code for ln in CATEGORIES[main].primary_lines if ln.code in MISCLASSIFICATION_PAIRS]
                 true_code = str(rng.choice(pairs))
                 extra.update(true_code=true_code, declared_code=MISCLASSIFICATION_PAIRS[true_code],
-                             hs_variant="honest_description" if rng.random() < 0.45 else "matched_description")
+                             hs_variant="honest_description" if rng.random() < cfg.hs_honest_rate else "matched_description")
                 sections = [{"category": main, "declared": True, "line": true_code}]
             else:
                 lines = [pick_line(rng, main, cfg.secondary_line_rate if kind == "clean" else 0.0)]
@@ -372,14 +404,14 @@ def generate(cfg: SynthConfig, out_dir: Path, verbose: bool = True) -> dict:
                 if kind == "concealment":
                     concealment = _choice(rng, CONCEALMENT_KINDS)
                 elif kind == "underdeclared_weight":
-                    weight_factor = float(rng.uniform(0.55, 0.85))
+                    weight_factor = float(rng.uniform(*cfg.underdeclare_range))
             if pe and kind == "concealment":
                 concealment = _choice(rng, CONCEALMENT_KINDS)
             if pe and kind == "underdeclared_weight":
-                weight_factor = float(rng.uniform(0.55, 0.85))
+                weight_factor = float(rng.uniform(*cfg.underdeclare_range))
             extra.update(weight_factor=weight_factor, concealment=concealment)
 
-            scan = render_scan(rng, sections, concealment)
+            scan = render_scan(rng, sections, concealment, cfg)
 
             # ---- True value and duty of what is really there --------------------------------------
             for s in scan["sections"]:
@@ -397,11 +429,14 @@ def generate(cfg: SynthConfig, out_dir: Path, verbose: bool = True) -> dict:
                 items.append(make_item(1, PE_LINE, None, _noisy_packages(rng, sum(s["packages"] for s in scan["sections"])),
                                        w, w * rng.uniform(lo, hi) * value_factor))
             elif kind == "misdeclared_goods":
+                # Everything (hidden goods and any front-loaded cover goods) is declared as the cover goods.
                 s = scan["sections"][0]
                 code = pick_line(rng, s["declared_as"])
-                w = s["mass_kg"] * rng.normal(1.0, 0.03)
+                mass = sum(x["mass_kg"] for x in scan["sections"])
+                w = mass * rng.normal(1.0, 0.03)
                 lo, hi = value_range(code)
-                items.append(make_item(1, code, None, _noisy_packages(rng, s["packages"]), w, w * rng.uniform(lo, hi) * value_factor))
+                items.append(make_item(1, code, None, _noisy_packages(rng, sum(x["packages"] for x in scan["sections"])),
+                                       w, w * rng.uniform(lo, hi) * value_factor))
             elif kind == "hs_misclassification":
                 s = scan["sections"][0]
                 code = extra["declared_code"]
@@ -508,8 +543,12 @@ def main(argv: list[str] | None = None) -> None:
     ap.add_argument("--mismatch-rate", type=float, default=SynthConfig.mismatch_rate)
     ap.add_argument("--out", type=Path, default=Path("data/synthetic/v2"))
     ap.add_argument("--no-preview", action="store_true")
+    ap.add_argument("--difficulty", choices=["standard", "stress"], default="standard")
     args = ap.parse_args(argv)
-    cfg = SynthConfig(n_shipments=args.n, seed=args.seed, mismatch_rate=args.mismatch_rate)
+    if args.difficulty == "stress":
+        cfg = stress_config(args.n, args.seed)
+    else:
+        cfg = SynthConfig(n_shipments=args.n, seed=args.seed, mismatch_rate=args.mismatch_rate)
     generate(cfg, args.out)
     if not args.no_preview:
         from .preview import contact_sheet

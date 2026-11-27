@@ -40,7 +40,7 @@ For each arriving container, given its **X-ray scan** and its **declaration**:
 | 2 | 4 Dec – 17 Dec | **Models + explainability** ✅ (done early, 27 Nov) | (a) physics weight check; (b) declaration parser; (c) scan model: goods-type segmentation + anomaly detection on GPU; (d) mismatch engine with reason codes; (e) risk ranker (XGBoost) with SHAP explanations; (f) model cards |
 | 3 | 11 Dec – 28 Dec | **Backend + officer app** ✅ (built 27 Nov) | FastAPI service, PostgreSQL schema, React + TypeScript web app: risk queue, shipment detail (scan viewer with heatmap overlay, declaration vs. scan comparison, reason cards), decision buttons, supervisor dashboard |
 | 4 | 29 Dec – 5 Jan | **Security + AWS** ✅ (built 27 Nov) | Login + role-based access (officer / supervisor / auditor), encryption at rest and in transit, tamper-evident audit log, Docker images, private AWS deployment (no public data buckets; access restricted) |
-| 5 | 3 Jan – 10 Jan | **Evaluation + economics** | Test-set results, baselines (random and rule-based selection), detection-vs-inspection-load curves, cost-per-detection model at realistic prevalence, sensitivity analysis |
+| 5 | 3 Jan – 10 Jan | **Evaluation + economics** ✅ (done 27 Nov) | Test-set results, baselines (random and rule-based selection), detection-vs-inspection-load curves, cost-per-detection model at realistic prevalence, sensitivity analysis |
 | — | 11 Jan – 13 Jan | **Buffer + hand-in** | Final write-up, demo walkthrough, rehearsal |
 
 Phases 2/3 and 4/5 overlap on purpose: the UI can start against stub outputs while models train.
@@ -62,6 +62,7 @@ The Christmas period is planned as lighter time.
 
 - ✅ Done (v2): personal-effects abuse incl. repeated small quantities; HS misclassification; duty/revenue at stake (owner feedback)
 - Passenger-baggage module reusing the repeated-relief logic (post-PoC roadmap)
-- Stress-test ("hard mode") dataset to bound real-world performance (see docs/models.md §7)
+- ✅ Stress-test dataset and evaluation done (docs/evaluation.md)
+- Replace cost placeholders with sourced figures (owner's agency data / literature), then re-run the evaluation
 - Package-count estimation from the scan, so declared package counts can be checked
 - *(add new ideas here as they come up during review)*

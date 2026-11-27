@@ -19,7 +19,7 @@ Technological Integration and Economic Impact."*
 | 2 | Models: scan analysis, physics weight check, declaration parser, mismatch engine, risk ranker, explainability | ✅ done (see [docs/models.md](docs/models.md)) |
 | 3 | Backend API + officer web app (designed UI) | ✅ built (see below) |
 | 4 | Security hardening + private AWS deployment | ✅ deployed to AWS (private) ([docs/deployment.md](docs/deployment.md), [docs/security.md](docs/security.md)) |
-| 5 | Evaluation + cost-effectiveness model for the dissertation | — |
+| 5 | Evaluation + cost-effectiveness model for the dissertation | ✅ done ([docs/evaluation.md](docs/evaluation.md)) |
 
 See [docs/PLAN.md](docs/PLAN.md) for the full plan and timeline, [docs/DECISIONS.md](docs/DECISIONS.md)
 for the reasoning behind each choice, and [docs/data-generation.md](docs/data-generation.md)
@@ -59,6 +59,14 @@ cd web && npm run build
 Roles: **officer** (screen and decide), **supervisor** (also dashboard and audit trail), **auditor**
 (read-only, plus audit-chain verification). Inspection outcomes in the demo are *simulated* from the
 synthetic ground truth and labelled as such.
+
+### Phase 5: evaluation
+
+```bash
+.venv/Scripts/python -m cargolens.synth.generate --difficulty stress --n 1500 --out data/synthetic/stress
+.venv/Scripts/python -m cargolens.risk.build --data data/synthetic/stress      # v2 models, no retraining
+.venv/Scripts/python -m cargolens.evaluation.run                               # -> docs/evaluation.md, docs/figures/
+```
 
 ### Phase 2: models
 
