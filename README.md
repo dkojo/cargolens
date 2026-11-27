@@ -1,0 +1,59 @@
+# CargoLens (working name)
+
+**Proof of concept:** a secure cloud system that uses machine learning to compare cargo X-ray
+scans with what was declared, flag mismatches, and rank shipments by risk, so officers can
+focus on the cargo that matters.
+
+Built to support the dissertation *"Cost-Effectiveness and Operational Efficiency of
+Virtualized Surveillance Systems in Border Management: A Comprehensive Analysis of
+Technological Integration and Economic Impact."*
+
+> **Private project.** Keep it local, with no remote repository and no public publishing.
+> All data is **fully synthetic**: every country, port, company and container is fictional.
+
+## Status
+
+| Phase | Scope | Status |
+|---|---|---|
+| 1 | Foundations + synthetic data generator | ✅ done (v1 dataset: 4,000 shipments) |
+| 2 | Models: scan analysis, physics weight check, declaration parser, mismatch engine, risk ranker, explainability | ⏳ next |
+| 3 | Backend API + officer web app (designed UI) | — |
+| 4 | Security hardening + private AWS deployment | — |
+| 5 | Evaluation + cost-effectiveness model for the dissertation | — |
+
+See [docs/PLAN.md](docs/PLAN.md) for the full plan and timeline, [docs/DECISIONS.md](docs/DECISIONS.md)
+for the reasoning behind each choice, and [docs/data-generation.md](docs/data-generation.md)
+for how the synthetic data is made.
+
+## Quick start
+
+```bash
+python -m venv .venv
+.venv/Scripts/python -m pip install -e ".[dev]"        # Windows; use .venv/bin/python on Linux/macOS
+
+# Generate the dataset (about 1 minute, about 370 MB, reproducible from the seed)
+.venv/Scripts/python -m cargolens.synth.generate --n 4000 --out data/synthetic/v1
+
+# Run the tests
+.venv/Scripts/python -m pytest -q
+```
+
+`data/synthetic/v1/preview.png` is a contact sheet of example scans with their declarations,
+the scan-only weight estimate and the true weight.
+
+## Repository layout
+
+```
+cargolens/
+  catalog.py            goods categories, HS codes, value ranges (shared domain reference)
+  synth/
+    physics.py          X-ray physics model + scan-only weight estimator
+    textures.py         how each goods category looks in a scan
+    anomalies.py        planted concealments (dense block, organic packets, false wall)
+    context.py          fictional countries, routes, traders and hidden risk structure
+    generate.py         dataset generator (CLI)
+    preview.py          contact sheet for human review
+tests/                  generator tests
+docs/                   plan, decision log, data documentation
+data/                   generated data (git-ignored)
+```

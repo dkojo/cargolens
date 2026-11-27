@@ -1,0 +1,27 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+*.egg-info/
+.pytest_cache/
+
+# Generated data and model artefacts are reproducible from code + seed; never commit them.
+data/
+models/
+*.pt
+*.onnx
+
+# Secrets
+.env
+.env.*
+*.pem
+
+# Frontend
+node_modules/
+dist/
+
+# OS / editor
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
