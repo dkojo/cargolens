@@ -1,0 +1,7 @@
+# Files executed or parsed on Linux must keep LF line endings, even on a Windows checkout.
+*.sh text eol=lf
+*.tftpl text eol=lf
+Dockerfile text eol=lf
+deploy/Caddyfile text eol=lf
+*.yml text eol=lf
+*.tf text eol=lf
