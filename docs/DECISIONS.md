@@ -70,3 +70,37 @@ know the per-scan calibration drift. It therefore carries about 6% error on clea
 it under-reads dense saturated cargo (it reports the saturated fraction as a caveat).
 **Why:** A perfect estimator would make weight fraud trivially detectable and overstate the
 system. Realistic error forces the mismatch engine to use tolerances, as a real one would.
+
+### D-011: Segmentation model rather than a whole-image classifier (27 Nov 2026)
+**Decision:** The scan model is a compact U-Net (about 1.9 M parameters) that labels every pixel
+as air, container, one of 8 goods types, or concealment.
+**Why:** The output is itself spatial evidence. It shows *where* the model sees electronics or
+a hidden object, so the explanation is the prediction rather than a post-hoc saliency map
+(e.g. Grad-CAM), which can be unfaithful. It also gives goods proportions by mass (combined
+with physics), which can be compared directly with declared weights per line.
+
+### D-012: Cross-fitting the scan model for risk-model training (27 Nov 2026)
+**Decision:** Two half-models (fold A, fold B) each analyse the half of the training scans
+they did not see. Those out-of-sample outputs train the risk ranker. A third model trained on
+all training scans analyses validation, test and live shipments.
+**Why:** If the ranker learned from predictions on scans the scan model had memorised, it
+would over-trust scan evidence and perform worse in reality than in evaluation.
+
+### D-013: Monotone constraints on the risk model (27 Nov 2026)
+**Decision:** XGBoost is constrained so that stronger evidence (higher weight excess, larger
+undeclared share, higher concealment probability, higher past finding rate) can never *lower*
+the risk score, and trusted-trader status can never raise it.
+**Why:** Unconstrained models can learn quirky reversals from noise. Monotonicity keeps the
+model consistent with officer intuition and easier to defend in an audit, at little or no
+cost in accuracy.
+
+### D-014: fp32 training on the local GPU (27 Nov 2026)
+**Decision:** Mixed precision (fp16) is disabled for local training.
+**Why:** On the GTX 1650 (16-series) it produced NaN losses and ran about 3x slower. In fp32 an
+epoch takes about 47 s. Mixed precision can be re-enabled on RTX or cloud GPUs (`USE_AMP`).
+
+### D-015: Rule thresholds tuned on validation only (27 Nov 2026)
+**Decision:** Mismatch-engine thresholds (e.g. 15% undeclared share, 0.5 concealment
+probability, 2.5-sigma weight excess) are fixed in code and justified on the validation split.
+The test split is used once, for the final report.
+**Why:** Tuning on the test set would overstate performance in the dissertation.
