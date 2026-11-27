@@ -77,7 +77,7 @@ resource "aws_vpc_security_group_ingress_rule" "https" {
 resource "aws_vpc_security_group_ingress_rule" "acme" {
   count             = var.tls_mode == "acme" ? 1 : 0
   security_group_id = aws_security_group.app.id
-  description       = "HTTP for Let's Encrypt HTTP-01 validation; Caddy redirects everything else to HTTPS"
+  description       = "HTTP for the Lets Encrypt HTTP-01 challenge only - Caddy redirects all else to HTTPS"
   ip_protocol       = "tcp"
   from_port         = 80
   to_port           = 80
@@ -86,7 +86,7 @@ resource "aws_vpc_security_group_ingress_rule" "acme" {
 
 resource "aws_vpc_security_group_egress_rule" "all" {
   security_group_id = aws_security_group.app.id
-  description       = "Outbound: OS/package updates, ECR, S3, SSM, Let's Encrypt"
+  description       = "Outbound: OS updates, ECR, S3, SSM, Lets Encrypt"
   ip_protocol       = "-1"
   cidr_ipv4         = "0.0.0.0/0"
 }

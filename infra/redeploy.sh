@@ -5,7 +5,7 @@ cd "$(dirname "$0")/.."
 export MSYS_NO_PATHCONV=1
 TF="terraform -chdir=infra/terraform"
 REGION=$(awk -F'"' '/^region/{print $2}' infra/terraform/terraform.tfvars 2>/dev/null || true); REGION=${REGION:-us-east-1}
-ECR=$($TF output -raw ecr_repository_url); BUCKET=$($TF output -raw artifacts_bucket); IID=$($TF output -raw instance_id)
+ECR=$($TF output -raw ecr_repository_url | tr -d '\r'); BUCKET=$($TF output -raw artifacts_bucket | tr -d '\r'); IID=$($TF output -raw instance_id | tr -d '\r')
 TAG="$(git rev-parse --short=12 HEAD)-$(date -u +%Y%m%d%H%M%S)"
 
 aws ecr get-login-password --region "$REGION" | docker login --username AWS --password-stdin "${ECR%%/*}"
