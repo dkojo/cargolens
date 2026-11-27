@@ -69,7 +69,7 @@ def rules_score(rows: list[dict]) -> np.ndarray:
 
 def main(argv=None):
     ap = argparse.ArgumentParser()
-    ap.add_argument("--data", type=Path, default=Path("data/synthetic/v1"))
+    ap.add_argument("--data", type=Path, default=Path("data/synthetic/v2"))
     ap.add_argument("--out", type=Path, default=Path("models"))
     a = ap.parse_args(argv)
 
@@ -102,14 +102,17 @@ def main(argv=None):
     expected = {"misdeclared_goods": {"GOODS_MISMATCH", "DECLARED_GOODS_NOT_SEEN"},
                 "underdeclared_weight": {"WEIGHT_EXCESS"},
                 "concealment": {"CONCEALMENT_SUSPECTED"},
-                "undeclared_items": {"UNDECLARED_GOODS", "WEIGHT_EXCESS"}}
+                "undeclared_items": {"UNDECLARED_GOODS", "WEIGHT_EXCESS"},
+                "hs_misclassification": {"HS_DESCRIPTION_MISMATCH"},
+                "commercial_in_personal_effects": {"COMMERCIAL_QUANTITY", "REPEAT_RELIEF_PATTERN"}}
     flag_hits, false_alarms = {}, {}
     for t, codes in expected.items():
         sub = [r for r in split["test"] if r["_type"] == t]
         flag_hits[t] = round(float(np.mean([any(f["code"] in codes for f in r["flags"]) for r in sub])), 3)
     clean = [r for r in split["test"] if r["_y"] == 0]
     for code in ("GOODS_MISMATCH", "UNDECLARED_GOODS", "DECLARED_GOODS_NOT_SEEN", "WEIGHT_EXCESS",
-                 "CONCEALMENT_SUSPECTED", "VALUE_LOW"):
+                 "CONCEALMENT_SUSPECTED", "VALUE_LOW", "HS_DESCRIPTION_MISMATCH", "COMMERCIAL_QUANTITY",
+                 "REPEAT_RELIEF_PATTERN", "FREQUENT_RELIEF_CLAIMS"):
         false_alarms[code] = round(float(np.mean([any(f["code"] == code for f in r["flags"]) for r in clean])), 4)
     report["flags"] = {"right_flag_fires": flag_hits, "false_alarm_rate_on_clean": false_alarms}
 

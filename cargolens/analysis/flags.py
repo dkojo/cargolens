@@ -16,7 +16,7 @@ SEVERITY_ORDER = {"info": 0, "low": 1, "medium": 2, "high": 3}
 class Flag:
     code: str                      # stable machine code, e.g. "WEIGHT_EXCESS"
     severity: str                  # info | low | medium | high
-    source: str                    # physics | rules | ml
+    source: str                    # physics | rules | ml | rules+ml (a rule that combines both)
     title: str                     # short headline for the UI card
     explanation: str               # one or two plain-language sentences
     evidence: dict = field(default_factory=dict)        # numbers the officer can verify

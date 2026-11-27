@@ -145,7 +145,7 @@ def train(data_dir: Path, name: str, fold: str | None, epochs: int, batch: int, 
 
 def main(argv=None):
     ap = argparse.ArgumentParser()
-    ap.add_argument("--data", type=Path, default=Path("data/synthetic/v1"))
+    ap.add_argument("--data", type=Path, default=Path("data/synthetic/v2"))
     ap.add_argument("--name", default="full")
     ap.add_argument("--fold", choices=["A", "B"], default=None)
     ap.add_argument("--epochs", type=int, default=25)

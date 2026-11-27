@@ -104,3 +104,50 @@ epoch takes about 47 s. Mixed precision can be re-enabled on RTX or cloud GPUs (
 probability, 2.5-sigma weight excess) are fixed in code and justified on the validation split.
 The test split is used once, for the final report.
 **Why:** Tuning on the test set would overstate performance in the dissertation.
+
+### D-016: Field-experience patterns added to the data, v2 (27 Nov 2026)
+**Decision:** Following the project owner's examination experience, dataset v2 adds:
+(1) a *personal effects / household goods* category under duty relief, with private importers;
+(2) a *commercial goods in personal effects* irregularity, in two forms: large blocks of
+identical packages, and small repeated quantities (e.g. one or two laptops per trip) by
+importers who claim the relief again and again; (3) *HS misclassification* into a lower-duty
+code, either with an honest description (code and description contradict) or with the
+description changed to match the false code.
+**Why:** These are frequent, real patterns that v1 did not represent. The small-quantity case
+cannot be seen in any single scan, because identical-looking items pass as personal
+belongings. What a system adds over an officer is **memory across trips**. That makes it a
+good demonstration of where data-driven targeting adds value, and where it does not.
+**Detection logic:** see D-018.
+
+### D-017: Fictional tariff with duty rates per HS line (27 Nov 2026)
+**Decision:** Each HS line carries a fictional duty rate. Each shipment records the true duty
+(on what is really inside) and the declared duty, so **revenue at stake** is known exactly.
+**Why:** Revenue recovered per inspection is a core cost-effectiveness metric for the
+dissertation. Misclassification only makes sense with a duty incentive.
+
+### D-018: Personal effects judged differently from commercial imports (27 Nov 2026)
+**Decision:** For personal-effects declarations, small amounts of any goods are normal. The
+engine instead asks whether there is a **commercial quantity**: 12 or more identical packages,
+or 30% or more of the load in commercial goods. Repeated relief claims (3 or more in 12
+months) are a rules flag. Electronics seen again in a frequent claimant's personal effects
+raise a combined *repeat relief pattern* flag.
+**Why:** Applying commercial rules would flag every honest household move that includes a TV.
+
+### D-019: Validated, colour-blind-safe palette; status colours reserved (27 Nov 2026)
+**Decision:** Goods categories use a validated 8-slot categorical palette in fixed order, with
+personal effects in neutral grey. The first palette failed colour-blindness and contrast
+checks. Risk bands and severities use a separate, reserved status palette, always with an
+icon and a text label. Concealment is shown in critical red **with a hatch texture**. The
+heatmap is a single hue whose opacity encodes probability.
+**Why:** Officers must never misread a category or a warning because of colour vision or a
+poor display. Colour never carries meaning alone.
+
+### D-020: Officer app architecture (27 Nov 2026)
+**Decision:** FastAPI + SQLAlchemy backend (SQLite locally, PostgreSQL on AWS via one env var)
+and a React + TypeScript + Tailwind frontend with fonts bundled locally, so no external CDNs are
+used. Sessions use an httpOnly, SameSite=Strict cookie. Every view and decision is written to a
+**hash-chained audit log**. Ground truth sits in a separate table and is read only to produce
+clearly labelled *simulated inspection outcomes*.
+**Why:** Privacy (no third-party requests), security (no tokens readable by scripts),
+accountability (tamper-evident record), and a demo that can show real hit rates without ever
+letting ground truth influence a ranking.

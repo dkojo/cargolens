@@ -1,4 +1,4 @@
-"""Contact sheet of generated scans for human review (python -m cargolens.synth.preview data/synthetic/v1)."""
+"""Contact sheet of generated scans for human review (python -m cargolens.synth.preview data/synthetic/v2)."""
 
 from __future__ import annotations
 
@@ -21,7 +21,7 @@ def display_image(t: np.ndarray) -> np.ndarray:
 def contact_sheet(data_dir: Path, per_type: int = 3, out_name: str = "preview.png") -> Path:
     data_dir = Path(data_dir)
     records = [json.loads(line) for line in open(data_dir / "shipments.jsonl", encoding="utf-8")]
-    order = ["clean", "misdeclared_goods", "underdeclared_weight", "concealment", "undeclared_items"]
+    order = ["clean", "misdeclared_goods", "underdeclared_weight", "concealment", "undeclared_items", "hs_misclassification", "commercial_in_personal_effects"]
     chosen = []
     for kind in order:
         chosen += [r for r in records if r["ground_truth"]["irregularity_type"] == kind][:per_type * (2 if kind == "clean" else 1)]
@@ -63,4 +63,4 @@ def contact_sheet(data_dir: Path, per_type: int = 3, out_name: str = "preview.pn
 
 
 if __name__ == "__main__":
-    print(contact_sheet(Path(sys.argv[1] if len(sys.argv) > 1 else "data/synthetic/v1")))
+    print(contact_sheet(Path(sys.argv[1] if len(sys.argv) > 1 else "data/synthetic/v2")))

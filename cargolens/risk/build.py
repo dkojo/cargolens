@@ -68,7 +68,7 @@ def build(data_dir: Path, models_dir: Path, out_name: str = "analysis.jsonl", ba
 
 def main(argv=None):
     ap = argparse.ArgumentParser()
-    ap.add_argument("--data", type=Path, default=Path("data/synthetic/v1"))
+    ap.add_argument("--data", type=Path, default=Path("data/synthetic/v2"))
     ap.add_argument("--models", type=Path, default=Path("models"))
     a = ap.parse_args(argv)
     build(a.data, a.models)

@@ -96,6 +96,7 @@ _STRUCTURE = container_structure()
 MATERIAL_MU_FACTOR: dict[str, float] = {
     "textiles": 1.03, "electronics": 0.99, "machinery": 0.96, "liquids": 1.05,
     "foodstuffs": 1.03, "furniture": 1.02, "ceramics": 0.98, "tobacco": 1.03,
+    "personal_effects": 1.01,
 }
 
 # Scan-to-scan calibration drift (source output, detector temperature): an unknown

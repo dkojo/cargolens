@@ -1,6 +1,7 @@
 # Synthetic data: how it is made
 
-Dataset `data/synthetic/v1`: **4,000 shipments**, seed `20261127`, generated in about 50 s.
+Dataset `data/synthetic/v2`: **4,000 shipments**, seed `20261127`, generated in about 50 s.
+v2 adds personal effects, HS misclassification and duty/revenue fields (DECISIONS D-016/D-017); see §7.
 It is regenerated exactly from code and seed, so the data itself is never committed.
 
 ## 1. What a record contains
@@ -72,3 +73,17 @@ flag these.
 - Side-view projection only (no second view angle), and 40 ft dry containers only.
 - Textures are stylised. Real scans are messier, so performance here is an upper bound.
 - Trader behaviour is static over the 91-day window (no adaptive smugglers).
+
+## 7. v2 additions (from the project owner's field experience)
+
+| Addition | Details |
+|---|---|
+| Personal effects & household goods | HS 9803.00 (fictional relief heading, 0% duty). Mixed, non-repeating scan signature: cartons of assorted contents, appliances with dense motors, odd furniture, rolled carpets. About 8% of shipments; consignee is a private importer (ID only, no invented names). 35% of honest moves include a few genuine personal electronics cartons. |
+| Private importers | 260 individuals with a 12-month count of personal-effects claims. About 10% are abusers: they claim repeatedly and carry high hidden risk. |
+| Irregularity: commercial goods in personal effects | **Large**: a block of identical electronics, tobacco or textile packages among household goods. **Small** (40%): a few electronics cartons, visually identical to an honest move; only the importer's claim history separates them. |
+| Irregularity: HS misclassification | The goods are genuine, but entered under a lower-duty code from classic pairs (TVs → monitors, phones → phone parts, new → worn clothing, cigarettes → raw tobacco, refined → raw sugar, pumps → pump parts, seats → seat parts, floor tiles → other ceramics). 45% keep the honest description (code and description contradict); 55% change the description and value to match the false code. |
+| Fictional tariff | Each HS line has a duty rate. Honest importers sometimes legitimately use the less common lines (genuine monitors, worn clothing...), so the code alone is never proof. |
+| Revenue fields | Each record stores `true_duty_usd`, `declared_duty_usd` and `revenue_at_risk_usd`. Concealments are marked `prohibited_goods`. |
+
+v2 test-split mix (600 shipments): clean 467, HS misclassification 29, concealment 29, misdeclared
+26, under-declared weight 24, undeclared items 14, commercial goods in personal effects 11.

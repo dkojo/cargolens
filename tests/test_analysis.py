@@ -70,8 +70,8 @@ def test_clean_loads_rarely_get_high_flags(analysed):
 def test_every_flag_is_explained(analysed):
     for _, a in analysed:
         for f in a["flags"]:
-            assert f["explanation"] and f["title"] and f["source"] in ("physics", "rules", "ml")
-            if f["code"] in ("CONCEALMENT_SUSPECTED", "GOODS_MISMATCH", "UNDECLARED_GOODS"):
+            assert f["explanation"] and f["title"] and f["source"] in ("physics", "rules", "ml", "rules+ml")
+            if f["code"] in ("CONCEALMENT_SUSPECTED", "GOODS_MISMATCH", "UNDECLARED_GOODS", "COMMERCIAL_QUANTITY"):
                 assert f["regions"], f"{f['code']} must point at image regions"
 
 
@@ -88,3 +88,31 @@ def test_value_low_rule():
     out = parse_declaration(decl)
     assert out["declared_categories"] == ["electronics"]
     assert any(f.code == "VALUE_LOW" for f in out["flags"])     # $5/kg vs typical $25-80/kg
+
+
+def test_hs_misclassification_with_honest_description_flagged(analysed):
+    sub = [a for gt, a in analysed if gt["irregularity_type"] == "hs_misclassification"
+           and gt["hs_variant"] == "honest_description"]
+    assert sub and np.mean([("HS_DESCRIPTION_MISMATCH" in _codes(a)) for a in sub]) == 1.0
+
+
+def test_hs_misclassification_targets_are_marked(analysed):
+    sub = [a for gt, a in analysed if gt["irregularity_type"] == "hs_misclassification"]
+    assert all("MISCLASSIFICATION_TARGET" in _codes(a) for a in sub)
+
+
+def test_large_commercial_block_in_personal_effects_flagged(analysed):
+    sub = [a for gt, a in analysed if gt["irregularity_type"] == "commercial_in_personal_effects"
+           and gt["pe_size"] == "large"]
+    assert sub and np.mean([("COMMERCIAL_QUANTITY" in _codes(a)) for a in sub]) > 0.8
+
+
+def test_honest_personal_effects_not_flagged_as_commercial(analysed):
+    """A household move with a couple of personal laptops must not be called a commercial quantity."""
+    sub = [a for gt, a in analysed if gt["irregularity_type"] == "clean" and a["features"]["personal_effects"] == 1.0]
+    assert sub and np.mean([("COMMERCIAL_QUANTITY" in _codes(a)) for a in sub]) < 0.05
+
+
+def test_honest_secondary_codes_not_called_text_mismatch(analysed):
+    clean = [a for gt, a in analysed if gt["irregularity_type"] == "clean"]
+    assert not any("HS_DESCRIPTION_MISMATCH" in _codes(a) for a in clean)
