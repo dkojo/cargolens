@@ -134,7 +134,7 @@ def case_file(record: dict, t: np.ndarray, probs: np.ndarray, analysis: dict, ri
     return img
 
 
-def main(ids: list[str], data_dir: Path = Path("data/synthetic/v1"), out_dir: Path = Path("data/casefiles")) -> None:
+def main(ids: list[str], data_dir: Path = Path("data/synthetic/v2"), out_dir: Path = Path("data/casefiles")) -> None:
     from ..risk.model import RiskModel
     model = ScanModel("models/unet_full.pt")
     risk = RiskModel("models/risk_xgb.json") if Path("models/risk_xgb.json").exists() else None

@@ -102,13 +102,14 @@ def summarize(probs: np.ndarray, t: np.ndarray) -> dict:
 
     goods_mask = np.isin(pred_int, GOODS_CLASSES)
     cargo_mask = goods_mask | (pred_int == CONCEALMENT_CLASS)
-    area, mass = {}, {}
+    area, mass, area_px = {}, {}, {}
     total_area = max(1, int(goods_mask.sum()))
     total_mass = float(mass_map[goods_mask].sum()) or 1.0
     for k, cat in enumerate(CATEGORY_KEYS):
         m = pred_int == (2 + k)
         if m.any():
             area[cat] = round(float(m.sum() / total_area), 4)
+            area_px[cat] = int(m.sum())
             mass[cat] = round(float(mass_map[m].sum() / total_mass), 4)
     confidence = float(probs_int.max(0)[cargo_mask].mean()) if cargo_mask.any() else 0.0
 
@@ -135,6 +136,9 @@ def summarize(probs: np.ndarray, t: np.ndarray) -> dict:
     return {
         "composition_by_area": area,
         "composition_by_mass": mass,
+        "category_area_px": area_px,
+        "category_mass_kg": {c: round(float(mass_map[pred_int == 2 + k].sum()))
+                             for k, c in enumerate(CATEGORY_KEYS) if c in area_px},
         "sections": _sections(pred_int, probs_int, mass_map),
         "goods_confidence": round(confidence, 3),
         "cargo_area_fraction": round(float(cargo_mask.mean()), 4),

@@ -286,7 +286,69 @@ def render_tobacco(rng: np.random.Generator, h: int, w: int) -> Render:
     return np.clip(d, 0, None), units
 
 
+def render_personal_effects(rng: np.random.Generator, h: int, w: int) -> Render:
+    """A household move: the opposite of a commercial load. Nothing repeats.
+
+    Mixed carton sizes with assorted contents, an appliance or two (dense motor at the base),
+    odd furniture and rolled items such as carpets. The key visual cue that a commercial
+    consignment is hiding inside is a block of IDENTICAL packages, which this renderer never produces.
+    """
+    d = np.zeros((h, w), np.float32)
+    yy, xx = np.mgrid[0:h, 0:w]
+    units, x = 0, int(rng.integers(0, 4))
+    while x + 18 <= w:
+        kind = rng.choice(["boxes", "appliance", "furniture", "roll"], p=[0.55, 0.15, 0.2, 0.1])
+        if kind == "boxes":
+            bw = int(min(rng.integers(18, 40), w - x))
+            y = h
+            for _ in range(int(rng.integers(1, 5))):
+                bh = int(rng.integers(12, 30))
+                if y - bh < 4:
+                    break
+                ys = y - bh
+                _box(d, ys, y, x, x + bw, rng.uniform(3, 18))
+                _box(d, ys, ys + 1, x, x + bw, 6.0)
+                for _ in range(int(rng.integers(1, 5))):          # assorted contents: books, kitchenware, shoes...
+                    ow, oh = int(rng.integers(3, max(4, bw - 4))), int(rng.integers(2, max(3, bh - 3)))
+                    ox, oy = x + int(rng.integers(1, max(2, bw - ow))), ys + int(rng.integers(1, max(2, bh - oh)))
+                    _box(d, oy, oy + oh, ox, ox + ow, rng.uniform(8, 55))
+                units += 1
+                y = ys - int(rng.integers(0, 2))
+        elif kind == "appliance":                                  # washing machine / fridge
+            bw = int(min(rng.integers(24, 34), w - x))
+            bh = int(rng.integers(40, 70))
+            ys = h - bh
+            _box(d, ys, h, x, x + bw, 3.0)
+            for (a, b, c, e) in ((ys, ys + 2, x, x + bw), (ys, h, x, x + 2), (ys, h, x + bw - 2, x + bw)):
+                _box(d, a, b, c, e, 25.0)
+            _box(d, h - 12, h - 2, x + 4, x + bw - 4, rng.uniform(80, 140))   # motor / compressor
+            if rng.random() < 0.5:                                 # drum
+                cy, cx, r = ys + bh * 0.45, x + bw / 2, bw * 0.32
+                ring = np.abs(np.sqrt((yy - cy) ** 2 + (xx - cx) ** 2) - r) < 1.2
+                d[ring] += 30.0
+            units += 1
+        elif kind == "furniture":
+            bw = int(min(rng.integers(30, 70), w - x))
+            bh = int(rng.integers(25, 55))
+            ys = h - bh
+            fr = rng.uniform(40, 90)
+            for (a, b, c, e) in ((ys, ys + 2, x, x + bw), (h - 2, h, x, x + bw), (ys, h, x, x + 2), (ys, h, x + bw - 2, x + bw)):
+                _box(d, a, b, c, e, fr)
+            _box(d, ys + 3, h - 3, x + 3, x + bw - 3, rng.uniform(2, 14))
+            units += 1
+        else:                                                      # rolled carpet / mattress lying flat
+            bw = int(min(rng.integers(40, 90), w - x))
+            bh = int(rng.integers(10, 18))
+            r = np.arange(bh) - (bh - 1) / 2
+            prof = np.sqrt(np.clip(1 - (r / (bh / 2)) ** 2, 0, 1)).astype(np.float32)
+            _box(d, h - bh, h, x, x + bw, np.outer(prof, np.ones(bw, np.float32)) * rng.uniform(30, 60))
+            units += 1
+        x += bw + int(rng.integers(1, 7))
+    return np.clip(d, 0, None), units
+
+
 RENDERERS: dict[str, Callable[[np.random.Generator, int, int], Render]] = {
+    "personal_effects": render_personal_effects,
     "textiles": render_textiles,
     "electronics": render_electronics,
     "machinery": render_machinery,

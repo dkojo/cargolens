@@ -16,7 +16,7 @@ from .vision.infer import summarize
 
 def analyze(record: dict, t: np.ndarray, probs: np.ndarray) -> dict:
     """`record` needs `declaration`, `shipper` and `consignee`; `probs` is the scan model output for `t`."""
-    decl = parse_declaration(record["declaration"], record["shipper"])
+    decl = parse_declaration(record["declaration"], record["shipper"], record.get("consignee"))
     weight = weight_check(t, decl["declared_weight_kg"])
     scan = summarize(probs, t)
     mm = compare(decl, weight, scan)

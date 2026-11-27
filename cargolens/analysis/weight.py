@@ -57,7 +57,7 @@ def weight_check(t: np.ndarray, declared_kg: float) -> dict:
             "saturated_fraction": est["saturated_fraction"], "evidence": evidence, "flags": flags}
 
 
-def calibrate_weight_uncertainty(data_dir: str = "data/synthetic/v1") -> dict:
+def calibrate_weight_uncertainty(data_dir: str = "data/synthetic/v2") -> dict:
     """Measure the estimator's relative error on clean TRAIN shipments (true mass known)."""
     import json
     from pathlib import Path

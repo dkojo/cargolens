@@ -15,9 +15,9 @@ Technological Integration and Economic Impact."*
 
 | Phase | Scope | Status |
 |---|---|---|
-| 1 | Foundations + synthetic data generator | ✅ done (v1 dataset: 4,000 shipments) |
+| 1 | Foundations + synthetic data generator | ✅ done (v2 dataset: 4,000 shipments, 6 irregularity types) |
 | 2 | Models: scan analysis, physics weight check, declaration parser, mismatch engine, risk ranker, explainability | ✅ done (see [docs/models.md](docs/models.md)) |
-| 3 | Backend API + officer web app (designed UI) | ⏳ next |
+| 3 | Backend API + officer web app (designed UI) | ✅ built (see below) |
 | 4 | Security hardening + private AWS deployment | — |
 | 5 | Evaluation + cost-effectiveness model for the dissertation | — |
 
@@ -37,6 +37,28 @@ python -m venv .venv
 # Run the tests
 .venv/Scripts/python -m pytest -q
 ```
+
+### Phase 3: officer app
+
+```bash
+# Backend extras
+.venv/Scripts/python -m pip install fastapi "uvicorn[standard]" sqlalchemy pyjwt bcrypt httpx
+
+# Load the test-split arrivals into the app (runs the models, renders scan layers, creates demo accounts)
+.venv/Scripts/python -m cargolens.api.seed --reset
+#   -> random demo passwords are written to data/app/demo-credentials.txt (git-ignored)
+
+# Development: API on :8000, web app on :5173 (proxies /api)
+.venv/Scripts/python -m uvicorn cargolens.api.main:app --port 8000
+cd web && npm install && npm run dev            # open http://localhost:5173
+
+# Single-server mode: build the web app once; FastAPI then serves it at http://localhost:8000
+cd web && npm run build
+```
+
+Roles: **officer** (screen and decide), **supervisor** (also dashboard and audit trail), **auditor**
+(read-only, plus audit-chain verification). Inspection outcomes in the demo are *simulated* from the
+synthetic ground truth and labelled as such.
 
 ### Phase 2: models
 

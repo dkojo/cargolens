@@ -18,10 +18,12 @@ from .features import FEATURES
 
 
 def _fmt(name: str, v: float) -> str:
-    if name in ("shipper_aeo", "consignee_aeo", "unusual_for_shipper", "dominant_is_declared"):
+    if name in ("shipper_aeo", "consignee_aeo", "unusual_for_shipper", "dominant_is_declared", "hs_text_mismatch",
+                "misclassification_target", "personal_effects", "consignee_individual"):
         return "yes" if v >= 0.5 else "no"
     if name in ("undeclared_share", "declared_seen_share", "saturated_fraction", "shipper_finding_rate",
-                "consignee_finding_rate", "conceal_max_prob", "goods_confidence"):
+                "consignee_finding_rate", "conceal_max_prob", "goods_confidence", "commercial_share",
+                "declared_duty_rate"):
         return f"{v * 100:.0f}%"
     if name == "weight_ratio":
         return f"{v:.2f}x"

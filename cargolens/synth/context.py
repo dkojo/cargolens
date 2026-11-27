@@ -55,12 +55,18 @@ class Trader:
     name: str
     country: str
     role: str                     # "shipper" or "consignee"
+    kind: str                     # "company" or "individual" (private importer of personal effects)
     years_trading: int
     aeo_certified: bool           # Authorised Economic Operator: vetted, trusted trader
     prior_shipments: int
     prior_inspections: int
     prior_findings: int           # inspections that found an irregularity
     specialties: list[str]        # goods categories this trader normally handles
+    # Personal-effects declarations by this importer in the last 12 months (excluding this one).
+    # Returning-resident relief is normally claimed once; repeated claims are the pattern by which
+    # small quantities of identical high-value goods (e.g. one or two laptops per trip) are
+    # imported duty-free while each single shipment looks innocent.
+    personal_declarations_12m: int
     hidden_risk: float            # LATENT: never shown to the model or the UI
 
     def public(self) -> dict:
@@ -101,12 +107,34 @@ def make_traders(rng: np.random.Generator, n: int, role: str, used_names: set[st
         specialties = list(rng.choice(cats, size=k, replace=False, p=prior))
         traders.append(Trader(
             trader_id=f"{'SHP' if role == 'shipper' else 'CNS'}-{i + 1:04d}",
-            name=_company_name(rng, used_names), country=country, role=role,
+            name=_company_name(rng, used_names), country=country, role=role, kind="company",
             years_trading=years, aeo_certified=aeo, prior_shipments=prior_ship,
             prior_inspections=prior_insp, prior_findings=prior_find,
-            specialties=[str(s) for s in specialties], hidden_risk=hidden,
+            specialties=[str(s) for s in specialties], personal_declarations_12m=0, hidden_risk=hidden,
         ))
     return traders
+
+
+def make_individuals(rng: np.random.Generator, n: int) -> list[Trader]:
+    """Private importers (consignees of personal-effects shipments).
+
+    Deliberately identified by ID only (no invented personal names), as a real system would
+    pseudonymise individuals in analytics.
+    """
+    people = []
+    for i in range(n):
+        abuser = rng.random() < 0.10
+        hidden = float(rng.standard_normal() * 0.5 + (2.4 if abuser else 0.0))
+        declarations = int(rng.poisson(4.0) + 2) if abuser else int(rng.poisson(0.15))
+        insp = int(rng.binomial(declarations, 0.3)) if declarations else 0
+        finds = int(rng.binomial(insp, float(_sigmoid(-2.5 + 1.2 * hidden)))) if insp else 0
+        people.append(Trader(
+            trader_id=f"IND-{i + 1:04d}", name=f"Private importer IND-{i + 1:04d}", country="Domestic",
+            role="consignee", kind="individual", years_trading=0, aeo_certified=False,
+            prior_shipments=declarations, prior_inspections=insp, prior_findings=finds,
+            specialties=["personal_effects"], personal_declarations_12m=declarations, hidden_risk=hidden,
+        ))
+    return people
 
 
 def make_route(rng: np.random.Generator, origin: str) -> list[str]:
@@ -120,7 +148,10 @@ def risk_logit(shipper: Trader, consignee: Trader, origin: str, route: list[str]
     origin_risk = COUNTRIES[origin][1]
     hub_risk = max((HUBS[h] for h in route), default=0.0)
     new_trader = 1.0 if shipper.years_trading < 2 else 0.0
-    return (1.3 * shipper.hidden_risk + 0.5 * consignee.hidden_risk + 0.6 * origin_risk
+    # For personal-effects shipments the importer, not the forwarder, drives the risk.
+    w_cons = 1.3 if consignee.kind == "individual" else 0.5
+    w_ship = 0.4 if consignee.kind == "individual" else 1.3
+    return (w_ship * shipper.hidden_risk + w_cons * consignee.hidden_risk + 0.6 * origin_risk
             + 0.7 * hub_risk + 0.6 * new_trader - 1.2 * float(shipper.aeo_certified))
 
 
