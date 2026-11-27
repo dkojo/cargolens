@@ -54,6 +54,13 @@ class GroundTruth(Base):
     data: Mapped[dict] = mapped_column(JSON)
 
 
+class RevokedToken(Base):
+    """Sessions ended by logout. Checked on every request, so a stolen cookie stops working after logout."""
+    __tablename__ = "revoked_tokens"
+    jti: Mapped[str] = mapped_column(String(64), primary_key=True)
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+
+
 class AuditEntry(Base):
     """Append-only, hash-chained log of every decision (see audit.py)."""
     __tablename__ = "audit_log"

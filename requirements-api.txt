@@ -1,0 +1,9 @@
+# Serving tier only (no ML libraries). Pinned for reproducible, auditable builds.
+fastapi==0.165.0
+starlette==1.10.0
+pydantic==2.14.4
+uvicorn[standard]==0.54.0
+SQLAlchemy==2.1.9
+psycopg[binary]==3.3.9
+PyJWT==2.15.1
+bcrypt==5.0.0

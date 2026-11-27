@@ -151,3 +151,31 @@ clearly labelled *simulated inspection outcomes*.
 **Why:** Privacy (no third-party requests), security (no tokens readable by scripts),
 accountability (tamper-evident record), and a demo that can show real hit rates without ever
 letting ground truth influence a ranking.
+
+### D-021: Separate the inference tier from the serving tier (27 Nov 2026)
+**Decision:** Scan and risk models run as a batch job on the GPU workstation (`cargolens.api.bundle`).
+The job exports a checksummed bundle of analyses and rendered scan layers. The cloud web service
+loads that bundle (`cargolens.api.loader`) and serves it; it contains no ML libraries and no model weights.
+**Why:** It mirrors how scanner-side inference and agency systems are usually split. It makes
+the cloud host small (a 292 MB image; a t3.small instead of a GPU instance), cheaper (about $21 a
+month) and safer (less code, no model files to steal). In production the batch job becomes an
+inference service next to the scanners.
+
+### D-022: Private single-host AWS deployment with Terraform (27 Nov 2026)
+**Decision:** One EC2 host running Caddy (HTTPS) → API → PostgreSQL in Docker. HTTPS is allowed
+only from listed IP addresses; port 80 is open only for the certificate challenge. There is no SSH
+(Session Manager instead). Storage is encrypted (EBS, S3, ECR), secrets live in SSM, the instance
+role has least privilege, IMDSv2 uses hop limit 1, and EBS is snapshotted daily. Everything is
+defined in Terraform.
+**Why:** It meets the owner's requirement that nothing is public. The infrastructure is
+reproducible and reviewable as code, and costs a fraction of a load-balanced, multi-AZ design. The
+production-grade upgrades are listed in docs/security.md §4. A redeploy script updates the app in
+place, so decisions and the audit trail survive releases.
+
+### D-023: Security hardening of the app (27 Nov 2026)
+**Decision:** Login throttling, audited logins and failed logins, logout revocation (token
+denylist), a CSRF header, a strict CSP (no inline scripts, no data: fonts), HSTS and Secure cookies
+in production, API docs hidden in production, strict ID validation, and explicit 404s for unknown
+API paths. The container is non-root, read-only and capability-free, and the database sits on an
+internal network.
+**Why:** See the threat model in docs/security.md. Each control is covered by a test or a smoke check.

@@ -18,7 +18,7 @@ Technological Integration and Economic Impact."*
 | 1 | Foundations + synthetic data generator | ✅ done (v2 dataset: 4,000 shipments, 6 irregularity types) |
 | 2 | Models: scan analysis, physics weight check, declaration parser, mismatch engine, risk ranker, explainability | ✅ done (see [docs/models.md](docs/models.md)) |
 | 3 | Backend API + officer web app (designed UI) | ✅ built (see below) |
-| 4 | Security hardening + private AWS deployment | — |
+| 4 | Security hardening + private AWS deployment | ✅ deployed to AWS (private) ([docs/deployment.md](docs/deployment.md), [docs/security.md](docs/security.md)) |
 | 5 | Evaluation + cost-effectiveness model for the dissertation | — |
 
 See [docs/PLAN.md](docs/PLAN.md) for the full plan and timeline, [docs/DECISIONS.md](docs/DECISIONS.md)

@@ -1,10 +1,14 @@
 """Runtime settings, read from environment variables (12-factor style, so the same code runs locally and on AWS).
 
-    CARGOLENS_DATABASE_URL   default sqlite:///data/app/cargolens.db  (PostgreSQL on AWS)
-    CARGOLENS_SECRET         JWT signing key; if unset locally, a random key is created in data/app/.secret
+    CARGOLENS_ENV            development (default) | production
+    CARGOLENS_DATABASE_URL   default sqlite:///data/app/cargolens.db ; production: postgresql+psycopg://...
+    CARGOLENS_SECRET         JWT signing key (required in production; locally a random key in data/app/.secret)
     CARGOLENS_APP_DIR        where rendered scan layers live (default data/app)
-    CARGOLENS_COOKIE_SECURE  "1" in production (HTTPS only cookies)
     CARGOLENS_SIMULATION     "1" enables simulated inspection outcomes from synthetic ground truth
+    CARGOLENS_TRUST_PROXY    "1" when behind the Caddy reverse proxy (use X-Forwarded-For for client IPs)
+    CARGOLENS_TOKEN_MINUTES  session length (default 480 = one shift)
+
+Production mode turns on HTTPS-only cookies and HSTS, and hides the interactive API docs.
 """
 
 from __future__ import annotations
@@ -17,13 +21,19 @@ from pathlib import Path
 
 class Settings:
     def __init__(self) -> None:
+        self.env = os.environ.get("CARGOLENS_ENV", "development")
+        self.production = self.env == "production"
         self.app_dir = Path(os.environ.get("CARGOLENS_APP_DIR", "data/app"))
         self.app_dir.mkdir(parents=True, exist_ok=True)
         self.database_url = os.environ.get("CARGOLENS_DATABASE_URL", f"sqlite:///{(self.app_dir / 'cargolens.db').as_posix()}")
-        self.secret = os.environ.get("CARGOLENS_SECRET") or self._local_secret()
-        self.cookie_secure = os.environ.get("CARGOLENS_COOKIE_SECURE", "0") == "1"
+        secret = os.environ.get("CARGOLENS_SECRET")
+        if self.production and (not secret or len(secret) < 32):
+            raise RuntimeError("CARGOLENS_SECRET (>= 32 chars) is required in production")
+        self.secret = secret or self._local_secret()
+        self.cookie_secure = self.production or os.environ.get("CARGOLENS_COOKIE_SECURE", "0") == "1"
         self.simulation = os.environ.get("CARGOLENS_SIMULATION", "1") == "1"
-        self.token_minutes = int(os.environ.get("CARGOLENS_TOKEN_MINUTES", "480"))   # one shift
+        self.trust_proxy = os.environ.get("CARGOLENS_TRUST_PROXY", "0") == "1"
+        self.token_minutes = int(os.environ.get("CARGOLENS_TOKEN_MINUTES", "480"))
 
     def _local_secret(self) -> str:
         path = self.app_dir / ".secret"

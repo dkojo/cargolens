@@ -39,7 +39,9 @@ def client(tmp_path, monkeypatch):
                                                       "concealment_bbox": None}))
     s.commit()
     s.close()
-    with TestClient(main.app) as c:
+    from cargolens.api.ratelimit import limiter
+    limiter._fails.clear()
+    with TestClient(main.app, headers={"X-CargoLens-CSRF": "1"}) as c:
         yield c
 
 
@@ -115,3 +117,38 @@ def test_ground_truth_never_in_shipment_payload(client):
 def test_security_headers(client):
     r = client.get("/api/health")
     assert r.headers["x-frame-options"] == "DENY" and r.headers["x-content-type-options"] == "nosniff"
+    csp = r.headers["content-security-policy"]
+    assert "script-src 'self'" in csp and "frame-ancestors 'none'" in csp
+
+
+def test_post_without_csrf_header_rejected(client):
+    r = client.post("/api/auth/login", json={"username": "officer", "password": "pw-officer"},
+                    headers={"X-CargoLens-CSRF": ""})
+    assert r.status_code == 403
+
+
+def test_login_throttled_after_repeated_failures(client):
+    for _ in range(5):
+        assert client.post("/api/auth/login", json={"username": "officer", "password": "wrong"}).status_code == 401
+    r = client.post("/api/auth/login", json={"username": "officer", "password": "pw-officer"})
+    assert r.status_code == 429 and int(r.headers["retry-after"]) > 0   # even the right password waits
+
+
+def test_failed_logins_are_audited(client):
+    client.post("/api/auth/login", json={"username": "mallory", "password": "guess"})
+    login(client, "auditor")
+    assert any(e["action"] == "login_failed" and e["user"] == "mallory" for e in client.get("/api/audit").json())
+
+
+def test_logout_revokes_the_session_cookie(client):
+    login(client, "officer")
+    stolen = client.cookies.get("cargolens_session")
+    assert client.post("/api/auth/logout").status_code == 200
+    client.cookies.set("cargolens_session", stolen)          # attacker replays the copied cookie
+    assert client.get("/api/queue").status_code == 401
+
+
+def test_malformed_shipment_id_rejected(client):
+    login(client, "officer")
+    assert client.get("/api/shipments/..%2F..%2Fetc").status_code == 404
+    assert client.get("/api/shipments/CL-T0/layers/..%2Fsecret").status_code == 404

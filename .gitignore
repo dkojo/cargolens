@@ -25,3 +25,11 @@ dist/
 Thumbs.db
 .vscode/
 .idea/
+
+# Terraform (state contains generated secrets; tfvars contains your IP and email)
+infra/terraform/.terraform/
+infra/terraform/*.tfstate
+infra/terraform/*.tfstate.*
+infra/terraform/terraform.tfvars
+infra/terraform/*.tfplan
+deploy/.env
