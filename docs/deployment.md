@@ -55,6 +55,9 @@ bash infra/deploy.sh
 terraform -chdir=infra/terraform output -raw get_demo_credentials | bash
 ```
 
+> **Windows / Git Bash:** prefix AWS commands that contain `/cargolens/...` paths with
+> `MSYS_NO_PATHCONV=1`, or Git Bash rewrites the parameter name into a Windows path.
+
 ## Operating it
 
 | Task | Command |
@@ -76,3 +79,9 @@ docker compose --env-file .env.local up -d
 MSYS_NO_PATHCONV=1 docker compose --env-file .env.local exec api python -m cargolens.api.loader /bundle --reset
 # open http://localhost
 ```
+
+## Deployment record
+
+| Date | Event |
+|---|---|
+| 27 Nov 2026 | First deployment to account 870342665742 (us-east-1), image `1a8ba3c0addb`, 600 test-split shipments loaded. Let's Encrypt certificate issued. Verified: HTTPS only (HTTP redirects), HSTS/CSP present, ports 22/5432 closed, credentials in SSM (SecureString), `.env` mode 600, browser test clean. Two first-run issues fixed: invalid security-group rule descriptions (apostrophes) and a missing cron package on Amazon Linux 2023. |

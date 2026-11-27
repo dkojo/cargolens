@@ -13,7 +13,8 @@ IMAGE="${ecr_url}:${image_tag}"
 APP=/opt/cargolens
 
 dnf -y update --security || true
-dnf -y install docker
+dnf -y install docker cronie
+systemctl enable --now crond
 systemctl enable --now docker
 mkdir -p /usr/local/lib/docker/cli-plugins
 curl -fsSL "https://github.com/docker/compose/releases/download/v2.29.7/docker-compose-linux-x86_64" \
