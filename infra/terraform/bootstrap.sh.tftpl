@@ -1,0 +1,76 @@
+#!/bin/bash
+# CargoLens host bootstrap (EC2 user data, runs once as root on first boot).
+# Installs Docker, waits for the image and bundle to be published, writes secrets from SSM into a
+# root-only .env, starts Caddy + API + PostgreSQL, loads the bundle, and stores the generated demo
+# passwords in SSM Parameter Store (encrypted) instead of leaving them on disk.
+set -euo pipefail
+exec > >(tee -a /var/log/cargolens-bootstrap.log) 2>&1
+echo "[cargolens] bootstrap start $(date -u +%FT%TZ)"
+
+REGION="${region}"
+BUCKET="${bucket}"
+IMAGE="${ecr_url}:${image_tag}"
+APP=/opt/cargolens
+
+dnf -y update --security || true
+dnf -y install docker
+systemctl enable --now docker
+mkdir -p /usr/local/lib/docker/cli-plugins
+curl -fsSL "https://github.com/docker/compose/releases/download/v2.29.7/docker-compose-linux-x86_64" \
+  -o /usr/local/lib/docker/cli-plugins/docker-compose
+chmod +x /usr/local/lib/docker/cli-plugins/docker-compose
+
+# Wait (up to 45 min) until infra/deploy.sh has published the bundle and the image.
+for i in $(seq 1 270); do
+  if aws s3api head-object --region "$REGION" --bucket "$BUCKET" --key bundle/manifest.json >/dev/null 2>&1 \
+     && aws ecr describe-images --region "$REGION" --repository-name "$(basename ${ecr_url})" \
+          --image-ids imageTag="${image_tag}" >/dev/null 2>&1; then
+    break
+  fi
+  echo "[cargolens] waiting for artefacts ($i)"; sleep 10
+done
+
+aws ecr get-login-password --region "$REGION" | docker login --username AWS --password-stdin "${registry}"
+
+mkdir -p "$APP/bundle"
+aws s3 cp --region "$REGION" "s3://$BUCKET/deploy/docker-compose.yml" "$APP/docker-compose.yml"
+aws s3 cp --region "$REGION" "s3://$BUCKET/deploy/Caddyfile" "$APP/Caddyfile"
+aws s3 sync --region "$REGION" --only-show-errors --delete "s3://$BUCKET/bundle/" "$APP/bundle/"
+
+get() { aws ssm get-parameter --region "$REGION" --with-decryption --name "$1" --query Parameter.Value --output text; }
+umask 077
+cat > "$APP/.env" <<ENV
+DB_PASSWORD=$(get "${ssm_prefix}/db_password")
+APP_SECRET=$(get "${ssm_prefix}/app_secret")
+SITE_ADDRESS=${site}
+TLS_LINE=${tls_mode == "internal" ? "tls internal" : ""}
+API_IMAGE=$IMAGE
+BUNDLE_DIR=./bundle
+ENV
+umask 022
+
+cd "$APP"
+docker compose pull --quiet
+docker compose up -d
+for i in $(seq 1 60); do
+  docker compose exec -T api python -c "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/health', timeout=3)" && break
+  sleep 3
+done
+
+# First boot only: load the bundle and hand the generated passwords to SSM.
+if ! aws ssm get-parameter --region "$REGION" --name "${ssm_prefix}/demo_credentials" >/dev/null 2>&1; then
+  docker compose exec -T api python -m cargolens.api.loader /bundle --reset --credentials-out /srv/app/creds.txt
+  CREDS=$(docker compose exec -T api cat /srv/app/creds.txt)
+  aws ssm put-parameter --region "$REGION" --name "${ssm_prefix}/demo_credentials" --type SecureString \
+    --overwrite --value "$CREDS" >/dev/null
+  docker compose exec -T api rm -f /srv/app/creds.txt
+  unset CREDS
+else
+  docker compose exec -T api python -m cargolens.api.loader /bundle
+fi
+
+# Weekly security updates for the host OS.
+cat > /etc/cron.d/cargolens-updates <<'CRON'
+30 4 * * 0 root dnf -y update --security >> /var/log/cargolens-updates.log 2>&1
+CRON
+echo "[cargolens] bootstrap done $(date -u +%FT%TZ)"

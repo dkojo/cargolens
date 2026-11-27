@@ -1,0 +1,66 @@
+# CargoLens production stack: Caddy (HTTPS) -> API -> PostgreSQL. Only Caddy publishes ports.
+# Values come from deploy/.env (written by the AWS bootstrap from SSM Parameter Store; never committed).
+name: cargolens
+
+services:
+  db:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: cargolens
+      POSTGRES_USER: cargolens
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?DB_PASSWORD missing}
+    volumes: [pgdata:/var/lib/postgresql/data]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U cargolens -d cargolens"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    networks: [backend]
+    security_opt: ["no-new-privileges:true"]
+
+  api:
+    image: ${API_IMAGE:-cargolens-api:local}
+    restart: unless-stopped
+    depends_on:
+      db: { condition: service_healthy }
+    environment:
+      CARGOLENS_ENV: production
+      CARGOLENS_DATABASE_URL: postgresql+psycopg://cargolens:${DB_PASSWORD}@db:5432/cargolens
+      CARGOLENS_SECRET: ${APP_SECRET:?APP_SECRET missing}
+      CARGOLENS_TRUST_PROXY: "1"
+      CARGOLENS_SIMULATION: "1"
+      CARGOLENS_APP_DIR: /srv/app
+    volumes:
+      - appdata:/srv/app
+      - ${BUNDLE_DIR:-./bundle}:/bundle:ro
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    networks: [backend, frontend]
+
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    depends_on: [api]
+    ports: ["80:80", "443:443"]
+    environment:
+      SITE_ADDRESS: ${SITE_ADDRESS:?SITE_ADDRESS missing}
+      TLS_LINE: ${TLS_LINE:-}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    networks: [frontend]
+    security_opt: ["no-new-privileges:true"]
+
+volumes:
+  pgdata:
+  appdata:
+  caddy_data:
+  caddy_config:
+
+networks:
+  backend: { internal: true }     # the database has no route to the outside world
+  frontend:

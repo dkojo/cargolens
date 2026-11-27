@@ -93,7 +93,8 @@ export class ApiError extends Error {
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
   const res = await fetch(`/api${path}`, {
     credentials: 'same-origin',
-    headers: { 'Content-Type': 'application/json' },
+    // The custom header is the CSRF defence: browsers cannot add it to cross-site requests.
+    headers: { 'Content-Type': 'application/json', 'X-CargoLens-CSRF': '1' },
     ...init,
   })
   if (!res.ok) {

@@ -16,12 +16,14 @@ Endpoints (all under /api, all require sign-in except /auth/login and /health):
 from __future__ import annotations
 
 import json
+import re
 from collections import Counter
 from contextlib import asynccontextmanager
+from datetime import datetime, timezone
 from pathlib import Path
 from typing import Literal
 
-from fastapi import Depends, FastAPI, HTTPException, Response
+from fastapi import Depends, FastAPI, HTTPException, Request, Response
 from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.responses import FileResponse
 from pydantic import BaseModel, Field
@@ -31,8 +33,9 @@ from sqlalchemy.orm import Session
 from ..catalog import CATEGORIES
 from . import audit
 from .config import get_settings
-from .db import AuditEntry, GroundTruth, Shipment, User, create_all, get_db
-from .security import COOKIE, current_user, make_token, require, verify_password
+from .db import AuditEntry, GroundTruth, RevokedToken, Shipment, User, create_all, get_db
+from .ratelimit import limiter
+from .security import COOKIE, csrf, current_user, make_token, require, verify_or_dummy
 
 @asynccontextmanager
 async def lifespan(_app: FastAPI):
@@ -40,23 +43,46 @@ async def lifespan(_app: FastAPI):
     yield
 
 
-app = FastAPI(title="CargoLens API", version="0.3.0", docs_url="/api/docs", openapi_url="/api/openapi.json",
-              lifespan=lifespan)
+_PROD = get_settings().production
+# Interactive API docs are a development aid; production hides them (less attack surface).
+app = FastAPI(title="CargoLens API", version="0.4.0", lifespan=lifespan,
+              docs_url=None if _PROD else "/api/docs", redoc_url=None,
+              openapi_url=None if _PROD else "/api/openapi.json")
 app.add_middleware(GZipMiddleware, minimum_size=1024)
 
 ALL_ROLES = ("officer", "supervisor", "auditor")
 DECIDERS = ("officer", "supervisor")
 LAYERS = {"scan", "goods", "heat"}
+SID = re.compile(r"^[A-Z]{2}-[0-9A-Z]{1,12}$")
+
+# Content Security Policy: only this origin may supply scripts, styles, fonts, images and API calls.
+# 'unsafe-inline' for styles is needed for React style attributes (no inline SCRIPT is allowed).
+CSP = ("default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; "
+       "font-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'")
 
 
 @app.middleware("http")
 async def security_headers(request, call_next):
     resp = await call_next(request)
-    resp.headers.setdefault("X-Content-Type-Options", "nosniff")
-    resp.headers.setdefault("X-Frame-Options", "DENY")
-    resp.headers.setdefault("Referrer-Policy", "no-referrer")
-    resp.headers.setdefault("Cache-Control", "no-store" if request.url.path.startswith("/api/") and "/layers/" not in request.url.path else "private, max-age=3600")
+    h = resp.headers
+    h.setdefault("X-Content-Type-Options", "nosniff")
+    h.setdefault("X-Frame-Options", "DENY")
+    h.setdefault("Referrer-Policy", "no-referrer")
+    h.setdefault("Content-Security-Policy", CSP)
+    h.setdefault("Permissions-Policy", "camera=(), microphone=(), geolocation=(), payment=(), usb=()")
+    h.setdefault("Cross-Origin-Opener-Policy", "same-origin")
+    if _PROD:
+        h.setdefault("Strict-Transport-Security", "max-age=31536000; includeSubDomains")
+    h.setdefault("Cache-Control", "no-store" if request.url.path.startswith("/api/") and "/layers/" not in request.url.path else "private, max-age=3600")
     return resp
+
+
+def client_ip(request: Request) -> str:
+    if get_settings().trust_proxy:
+        fwd = request.headers.get("x-forwarded-for")
+        if fwd:
+            return fwd.split(",")[0].strip()
+    return request.client.host if request.client else "unknown"
 
 
 # ---------------------------------------------------------------------------- auth
@@ -70,26 +96,43 @@ def health() -> dict:
     return {"ok": True}
 
 
-@app.post("/api/auth/login")
-def login(body: LoginBody, response: Response, db: Session = Depends(get_db)) -> dict:
-    user = db.get(User, body.username.strip().lower())
-    if not user or not verify_password(body.password, user.password_hash):
+@app.post("/api/auth/login", dependencies=[Depends(csrf)])
+def login(body: LoginBody, request: Request, response: Response, db: Session = Depends(get_db)) -> dict:
+    username = body.username.strip().lower()
+    ip = client_ip(request)
+    keys = (f"ip:{ip}", f"user:{username}")
+    wait = limiter.retry_after(*keys)
+    if wait:
+        raise HTTPException(429, f"Too many failed sign-in attempts. Try again in {wait // 60 + 1} min.",
+                            headers={"Retry-After": str(wait)})
+    user = db.get(User, username)
+    if not verify_or_dummy(body.password, user.password_hash if user else None):
+        limiter.fail(*keys)
+        # Failed sign-ins are audited (username as typed, truncated) so brute-force attempts are visible.
+        audit.append(db, username[:64] or "(blank)", "-", "(auth)", "login_failed", "", {"ip": ip})
+        db.commit()
         raise HTTPException(401, "Incorrect username or password")
+    limiter.reset(f"user:{username}")
+    audit.append(db, user.username, user.role, "(auth)", "login", "", {"ip": ip})
+    db.commit()
     s = get_settings()
     response.set_cookie(COOKIE, make_token(user.username, user.role, user.display_name), httponly=True,
                         secure=s.cookie_secure, samesite="strict", max_age=s.token_minutes * 60, path="/")
     return {"username": user.username, "name": user.display_name, "role": user.role}
 
 
-@app.post("/api/auth/logout")
-def logout(response: Response) -> dict:
+@app.post("/api/auth/logout", dependencies=[Depends(csrf)])
+def logout(response: Response, user: dict = Depends(current_user), db: Session = Depends(get_db)) -> dict:
+    db.merge(RevokedToken(jti=user["jti"], expires_at=datetime.fromtimestamp(user["exp"], timezone.utc)))
+    audit.append(db, user["username"], user["role"], "(auth)", "logout")
+    db.commit()
     response.delete_cookie(COOKIE, path="/")
     return {"ok": True}
 
 
 @app.get("/api/auth/me")
 def me(user: dict = Depends(current_user)) -> dict:
-    return user
+    return {k: user[k] for k in ("username", "role", "name")}
 
 
 # ---------------------------------------------------------------------------- queue
@@ -132,6 +175,8 @@ def queue(band: str | None = None, status: str | None = None, q: str | None = No
 
 # ---------------------------------------------------------------------------- shipment detail
 def _get(db: Session, sid: str) -> Shipment:
+    if not SID.match(sid):
+        raise HTTPException(404, "Shipment not found")
     s = db.get(Shipment, sid)
     if not s:
         raise HTTPException(404, "Shipment not found")
@@ -159,7 +204,7 @@ def shipment(sid: str, user: dict = Depends(require(*ALL_ROLES)), db: Session = 
 
 @app.get("/api/shipments/{sid}/layers/{layer}")
 def layer(sid: str, layer: str, user: dict = Depends(require(*ALL_ROLES))):
-    if layer not in LAYERS or not sid.replace("-", "").isalnum():
+    if layer not in LAYERS or not SID.match(sid):
         raise HTTPException(404, "Unknown layer")
     path = get_settings().app_dir / "scans" / sid / f"{layer}.png"
     if not path.exists():
@@ -185,7 +230,7 @@ def _simulated_outcome(gt: dict) -> dict:
     }
 
 
-@app.post("/api/shipments/{sid}/decision")
+@app.post("/api/shipments/{sid}/decision", dependencies=[Depends(csrf)])
 def decide(sid: str, body: DecisionBody, user: dict = Depends(require(*DECIDERS)), db: Session = Depends(get_db)) -> dict:
     s = _get(db, sid)
     if s.status != "pending":
@@ -269,16 +314,8 @@ FLAG_GUIDE = {
 
 @app.get("/api/meta")
 def meta(user: dict = Depends(require(*ALL_ROLES))) -> dict:
-    report_path = Path("models/risk_report.json")
-    report = json.loads(report_path.read_text()) if report_path.exists() else None
-    model_card = None
-    if report:
-        full = report["models"]["full"]
-        model_card = {"test_n": report["n"]["test"], "auc": full["roc_auc"], "average_precision": full["average_precision"],
-                      "right_flag_fires": report["flags"]["right_flag_fires"],
-                      "false_alarms": report["flags"]["false_alarm_rate_on_clean"],
-                      "budget_for_90pct_at_2pct": full["prev_0.02"]["budget_for_90pct_detection"],
-                      "context_only_budget_for_90pct_at_2pct": report["models"]["context_only"]["prev_0.02"]["budget_for_90pct_detection"]}
+    card_path = get_settings().app_dir / "model_card.json"          # written by the loader from the bundle
+    model_card = json.loads(card_path.read_text()) if card_path.exists() else None
     return {
         "categories": {k: {"label": c.label, "color": c.color} for k, c in CATEGORIES.items()},
         "flags": FLAG_GUIDE,
@@ -286,7 +323,7 @@ def meta(user: dict = Depends(require(*ALL_ROLES))) -> dict:
                  "px_per_m": round(480 / 12.03, 3)},
         "model_card": model_card,
         "simulation": get_settings().simulation,
-        "user": user,
+        "user": {k: user[k] for k in ("username", "role", "name")},
     }
 
 
@@ -311,4 +348,8 @@ if _DIST.exists():
 
     @app.get("/{path:path}", include_in_schema=False)
     def spa(path: str):
+        if path.startswith("api/") or path == "api":
+            raise HTTPException(404, "Not found")       # unknown API paths fail explicitly, never fall through to the app
+        if path == "favicon.svg":
+            return FileResponse(_DIST / "favicon.svg", media_type="image/svg+xml")
         return FileResponse(_DIST / "index.html")

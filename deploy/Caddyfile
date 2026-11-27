@@ -1,0 +1,15 @@
+# Caddy terminates TLS with an automatically issued and renewed Let's Encrypt certificate for
+# SITE_ADDRESS (e.g. 3-90-12-34.sslip.io). Port 80 is open only so the certificate authority can
+# complete the HTTP-01 challenge; every other request on :80 is redirected to HTTPS, and the
+# AWS security group restricts :443 to the allowed IP addresses.
+# TLS_LINE is empty for Let's Encrypt, or "tls internal" to use Caddy's own CA instead.
+{$SITE_ADDRESS} {
+	{$TLS_LINE}
+	encode zstd gzip
+	reverse_proxy api:8000
+	header -Server
+	log {
+		output stdout
+		format json
+	}
+}

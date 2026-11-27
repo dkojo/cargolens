@@ -1,0 +1,78 @@
+# Deployment (AWS, private)
+
+```
+ GPU workstation (local)                         AWS account (us-east-1)
+ ┌────────────────────────────┐                  ┌───────────────────────────────────────────────┐
+ │ python -m cargolens.api.   │  image ──push──▶ │ ECR (private, scanned, immutable tags)        │
+ │   bundle  (scan model +    │  bundle ─sync──▶ │ S3  (private, KMS, versioned, TLS-only)       │
+ │   risk model, GPU)         │                  │ SSM Parameter Store (secrets, SecureString)   │
+ │ docker build (no ML libs)  │                  │                                               │
+ └────────────────────────────┘                  │ EC2 t3.small, encrypted EBS, no SSH           │
+                                                 │  ┌───────── Docker ─────────────────────┐     │
+ Officer's browser ──HTTPS :443 (allowed IPs)──▶ │  │ Caddy (TLS) ─▶ API ─▶ PostgreSQL     │     │
+                                                 │  │               (internal network only)│     │
+                                                 │  └──────────────────────────────────────┘     │
+                                                 │ Daily EBS snapshots (7 kept)                  │
+                                                 └───────────────────────────────────────────────┘
+```
+
+**Why this shape (DECISIONS D-021, D-022):** ML inference runs where the GPU is and exports a
+checksummed bundle. The cloud tier only serves results, so it needs no PyTorch or GPU and costs
+about $21/month. Everything is private by default: HTTPS only from listed IPs, no SSH, encrypted
+storage, and secrets in SSM.
+
+## Estimated cost (us-east-1, on-demand)
+
+| Item | Monthly |
+|---|---|
+| EC2 t3.small (24/7) | ~$15.20 |
+| EBS gp3 20 GB | ~$1.60 |
+| Public IPv4 (Elastic IP) | ~$3.65 |
+| EBS snapshots (7 incremental) | ~$0.30 |
+| S3, ECR, KMS (AWS-managed keys), SSM, Session Manager | < $0.25 |
+| **Total** | **~$21 / month (~$0.70 / day)** |
+
+Stopping the instance when it is not needed removes the EC2 line (EBS and the IP keep charging).
+`terraform destroy` removes everything.
+
+## First deployment
+
+Prerequisites: AWS CLI signed in, Docker running, Terraform ≥ 1.6, a bundle in `data/bundle`.
+
+```bash
+# 1. Export the bundle on the GPU machine (analyses + rendered scan layers + checksum)
+.venv/Scripts/python -m cargolens.api.bundle
+
+# 2. Private settings (git-ignored): infra/terraform/terraform.tfvars
+#    region        = "us-east-1"
+#    allowed_cidrs = ["<your public IP>/32"]     # curl https://checkip.amazonaws.com
+#    budget_email  = "you@example.com"           # optional cost alert
+
+# 3. Deploy (registry + bucket, push image + bundle, then network/secrets/server)
+bash infra/deploy.sh
+
+# 4. After 3-5 minutes, open the app_url output, and read the generated passwords:
+terraform -chdir=infra/terraform output -raw get_demo_credentials | bash
+```
+
+## Operating it
+
+| Task | Command |
+|---|---|
+| Roll out a new app version (keeps data) | `bash infra/redeploy.sh` |
+| Your IP changed | edit `allowed_cidrs` in `terraform.tfvars`, then `terraform -chdir=infra/terraform apply` |
+| Bootstrap log | `terraform -chdir=infra/terraform output -raw bootstrap_log` (then read the command's output in the SSM console) |
+| Shell on the host (no SSH) | `aws ssm start-session --target <instance_id>` (needs the Session Manager plugin) |
+| Pause costs | `aws ec2 stop-instances --instance-ids <id>` / `start-instances` |
+| Remove everything | `terraform -chdir=infra/terraform destroy` (and delete the `/cargolens/demo_credentials` parameter) |
+
+## Local production-like test (no AWS)
+
+```bash
+docker build -t cargolens-api:local .
+cd deploy
+# .env.local: DB_PASSWORD=..., APP_SECRET=..., SITE_ADDRESS=http://localhost, BUNDLE_DIR=../data/bundle
+docker compose --env-file .env.local up -d
+MSYS_NO_PATHCONV=1 docker compose --env-file .env.local exec api python -m cargolens.api.loader /bundle --reset
+# open http://localhost
+```
