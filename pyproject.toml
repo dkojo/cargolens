@@ -10,6 +10,8 @@ dependencies = [
 
 [project.optional-dependencies]
 dev = ["pytest>=8.0"]
+# Install torch with CUDA first: pip install torch --index-url https://download.pytorch.org/whl/cu126
+ml = ["torch>=2.5", "xgboost>=2.1", "scikit-learn>=1.5"]
 
 [project.scripts]
 cargolens-synth = "cargolens.synth.generate:main"

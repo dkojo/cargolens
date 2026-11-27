@@ -8,7 +8,7 @@ Built to support the dissertation *"Cost-Effectiveness and Operational Efficienc
 Virtualized Surveillance Systems in Border Management: A Comprehensive Analysis of
 Technological Integration and Economic Impact."*
 
-> **Private project.** Keep it local, with no remote repository and no public publishing.
+> **Private project.** The only remote is a **private** GitHub repository. Nothing is published publicly.
 > All data is **fully synthetic**: every country, port, company and container is fictional.
 
 ## Status
@@ -16,8 +16,8 @@ Technological Integration and Economic Impact."*
 | Phase | Scope | Status |
 |---|---|---|
 | 1 | Foundations + synthetic data generator | ✅ done (v1 dataset: 4,000 shipments) |
-| 2 | Models: scan analysis, physics weight check, declaration parser, mismatch engine, risk ranker, explainability | ⏳ next |
-| 3 | Backend API + officer web app (designed UI) | — |
+| 2 | Models: scan analysis, physics weight check, declaration parser, mismatch engine, risk ranker, explainability | ✅ done (see [docs/models.md](docs/models.md)) |
+| 3 | Backend API + officer web app (designed UI) | ⏳ next |
 | 4 | Security hardening + private AWS deployment | — |
 | 5 | Evaluation + cost-effectiveness model for the dissertation | — |
 
@@ -36,6 +36,28 @@ python -m venv .venv
 
 # Run the tests
 .venv/Scripts/python -m pytest -q
+```
+
+### Phase 2: models
+
+```bash
+# PyTorch with CUDA (GTX 1650 / any NVIDIA GPU), then the ML extras
+.venv/Scripts/python -m pip install torch --index-url https://download.pytorch.org/whl/cu126
+.venv/Scripts/python -m pip install -e ".[ml]"
+
+# 1. Scan model: final model + two cross-fitting halves (about 20 min each on a GTX 1650)
+.venv/Scripts/python -m cargolens.vision.train --name full
+.venv/Scripts/python -m cargolens.vision.train --name foldA --fold A
+.venv/Scripts/python -m cargolens.vision.train --name foldB --fold B
+
+# 2. Run the full analysis pipeline over every shipment
+.venv/Scripts/python -m cargolens.risk.build
+
+# 3. Train the risk ranker, run the ablation study, write models/risk_report.json
+.venv/Scripts/python -m cargolens.risk.train
+
+# 4. Case-file images for review (scan, goods map, concealment heatmap, reasons, risk factors)
+.venv/Scripts/python -m cargolens.vision.visualize CL-003501 CL-003502
 ```
 
 `data/synthetic/v1/preview.png` is a contact sheet of example scans with their declarations,
