@@ -38,7 +38,8 @@ jobs:
       - name: Install dependencies
         # Hash-locked wheels only (CPU-only PyTorch): every file is verified and no build scripts run.
         # The project itself is not installed; pytest imports it from the checkout (pythonpath in pyproject.toml).
-        run: pip install --require-hashes --only-binary :all: -r requirements-ci.lock
+        run: |
+          pip install --require-hashes --only-binary :all: -r requirements-ci.lock
 
       - name: Run tests
         run: pytest -q
