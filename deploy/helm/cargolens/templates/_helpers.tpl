@@ -10,7 +10,7 @@
 - { name: AWS_REGION, value: {{ .Values.awsRegion | quote }} }
 {{- end }}
 
-{{- /* CARGOLENS_DATABASE_URL, CARGOLENS_SECRET, CARGOLENS_BUNDLE_URI, CARGOLENS_DEMO_PASSWORDS */ -}}
+{{- /* CARGOLENS_DATABASE_URL, CARGOLENS_SECRET, CARGOLENS_BUNDLE_URI, CARGOLENS_BUNDLE_BUCKET_OWNER, CARGOLENS_DEMO_PASSWORDS */ -}}
 {{- define "cargolens.envFrom" -}}
 - secretRef: { name: cargolens }
 {{- end }}

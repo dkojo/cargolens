@@ -15,7 +15,7 @@ ingress:
   host: ""
   wafAclName: ""       # the WAF that limits CargoLens to approved IPs (dkmwebapp infra/platform/cargolens.tf)
 
-secretKey: dkm/cargolens   # Secrets Manager secret, synced by External Secrets
+secretName: dkm/cargolens   # name of the Secrets Manager secret External Secrets syncs (not a secret itself)
 
 awsRegion: us-east-1
 

@@ -60,7 +60,10 @@ def fetch(source: str, expected_sha256: str | None, workdir: Path) -> Path:
     if source.startswith("s3://"):
         import boto3  # only needed for remote bundles; credentials come from EKS Pod Identity
         bucket, _, key = source[len("s3://"):].partition("/")
-        boto3.client("s3").download_file(bucket, key, str(archive))
+        # The bucket must belong to the expected AWS account (CARGOLENS_BUNDLE_BUCKET_OWNER, from Secrets
+        # Manager; otherwise our own account): a look-alike bucket in another account is refused by S3 itself.
+        owner = os.environ.get("CARGOLENS_BUNDLE_BUCKET_OWNER") or boto3.client("sts").get_caller_identity()["Account"]
+        boto3.client("s3").download_file(bucket, key, str(archive), ExtraArgs={"ExpectedBucketOwner": owner})
     else:
         shutil.copy(source, archive)
     actual = _sha256_file(archive)
