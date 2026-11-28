@@ -12,7 +12,7 @@ from fastapi.testclient import TestClient
 @pytest.fixture()
 def client(tmp_path, monkeypatch):
     monkeypatch.setenv("CARGOLENS_APP_DIR", str(tmp_path))
-    monkeypatch.setenv("CARGOLENS_SECRET", "test-secret-key-that-is-long-enough-for-hs256")
+    monkeypatch.setenv("CARGOLENS_SECRET", "test-secret-key-that-is-long-enough-for-hs256")  # gitleaks:allow (test-only key)
     monkeypatch.setenv("CARGOLENS_SIMULATION", "1")
     from cargolens.api import config, db as dbm
     config.get_settings.cache_clear()

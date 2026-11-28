@@ -80,6 +80,49 @@ MSYS_NO_PATHCONV=1 docker compose --env-file .env.local exec api python -m cargo
 # open http://localhost
 ```
 
+## CI pipeline (Phase 6, step 1)
+
+`.github/workflows/ci.yml` runs on every pull request and every push to `main`, with the same checks as
+the dkmwebapp platform:
+
+| Stage | What it does | Fails the build when |
+|---|---|---|
+| Python tests | `pytest` (CPU PyTorch) | any test fails |
+| Web checks | TypeScript type check, lint | type errors or lint errors |
+| Gitleaks | secret scan over the full git history | a secret is found (accepted test fixture: `.gitleaksignore`) |
+| Trivy image | scans the production image | a fixable HIGH or CRITICAL vulnerability |
+| Trivy IaC | scans Terraform, Dockerfile, compose | a HIGH or CRITICAL misconfiguration (accepted, with reasons: `.trivyignore`) |
+| Publish (main only) | pushes `ghcr.io/dkojo/cargolens:<commit>` with SLSA provenance | |
+| SBOM (main only) | Syft SPDX bill of materials, attached as a signed attestation and a run artifact | |
+| Sign (main only) | keyless Cosign signature tied to this workflow's GitHub identity (public Rekor log) | |
+
+Verify a published image (replace the digest):
+
+```bash
+cosign verify ghcr.io/dkojo/cargolens@sha256:<digest> \
+  --certificate-identity-regexp '^https://github.com/dkojo/cargolens/.github/workflows/ci.yml@' \
+  --certificate-oidc-issuer https://token.actions.githubusercontent.com
+```
+
+**Locked dependencies.** CI and the image install Python packages only from hash-locked files, as wheels
+(`pip install --require-hashes --only-binary :all:`), and npm runs with `--ignore-scripts`: a tampered or
+substituted package fails the install, and no package code runs at install time. SonarQube Cloud checks
+this too (rules S8541, S8544, S6505). After changing `requirements-api.txt` or `requirements-ci.in`,
+regenerate the locks for the Linux image (delete the old lock first, or uv keeps its old versions):
+
+```bash
+pip install uv
+uv pip compile requirements-api.txt -o requirements-api.lock --generate-hashes \
+  --python-version 3.13 --python-platform x86_64-manylinux_2_28 --no-header
+uv pip compile requirements-ci.in -o requirements-ci.lock --generate-hashes \
+  --python-version 3.13 --python-platform x86_64-manylinux_2_28 --no-header --emit-index-url \
+  --index-url https://pypi.org/simple --extra-index-url https://download.pytorch.org/whl/cpu \
+  --index-strategy unsafe-best-match
+```
+
+The live EC2 demo still deploys from ECR with `infra/redeploy.sh`; later Phase 6 steps move CargoLens onto
+the dkmwebapp EKS cluster, where Kyverno admits only images signed by this pipeline.
+
 ## Deployment record
 
 | Date | Event |

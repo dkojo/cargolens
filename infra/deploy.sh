@@ -10,7 +10,7 @@ TF="terraform -chdir=infra/terraform"
 REGION=$(awk -F'"' '/^region/{print $2}' infra/terraform/terraform.tfvars 2>/dev/null || true); REGION=${REGION:-us-east-1}
 
 TAG="$(git rev-parse --short=12 HEAD)"
-if [ -n "$(git status --porcelain -- cargolens web Dockerfile requirements-api.txt deploy)" ]; then
+if [ -n "$(git status --porcelain -- cargolens web Dockerfile requirements-api.txt requirements-api.lock deploy)" ]; then
   TAG="$TAG-$(date -u +%Y%m%d%H%M%S)"     # uncommitted changes: never reuse a commit tag (ECR tags are immutable)
 fi
 [ -f data/bundle/manifest.json ] || { echo "No bundle. Run: python -m cargolens.api.bundle"; exit 1; }
