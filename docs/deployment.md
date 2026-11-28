@@ -84,4 +84,4 @@ MSYS_NO_PATHCONV=1 docker compose --env-file .env.local exec api python -m cargo
 
 | Date | Event |
 |---|---|
-| 27 Nov 2026 | First deployment to account 870342665742 (us-east-1), image `1a8ba3c0addb`, 600 test-split shipments loaded. Let's Encrypt certificate issued. Verified: HTTPS only (HTTP redirects), HSTS/CSP present, ports 22/5432 closed, credentials in SSM (SecureString), `.env` mode 600, browser test clean. Two first-run issues fixed: invalid security-group rule descriptions (apostrophes) and a missing cron package on Amazon Linux 2023. |
+| 27 Nov 2026 | First deployment to the project AWS account (us-east-1), image `1a8ba3c0addb`, 600 test-split shipments loaded. Let's Encrypt certificate issued. Verified: HTTPS only (HTTP redirects), HSTS/CSP present, ports 22/5432 closed, credentials in SSM (SecureString), `.env` mode 600, browser test clean. Two first-run issues fixed: invalid security-group rule descriptions (apostrophes) and a missing cron package on Amazon Linux 2023. |

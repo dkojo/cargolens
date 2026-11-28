@@ -8,7 +8,8 @@ Built to support the dissertation *"Cost-Effectiveness and Operational Efficienc
 Virtualized Surveillance Systems in Border Management: A Comprehensive Analysis of
 Technological Integration and Economic Impact."*
 
-> **Private project.** The only remote is a **private** GitHub repository. Nothing is published publicly.
+> **Public repository.** The code, documentation and evaluation are open to read. The live demo deployment
+> stays private (HTTPS from approved networks only), and no secrets or credentials are stored in this repository.
 > All data is **fully synthetic**: every country, port, company and container is fictional.
 
 ## Status

@@ -155,7 +155,7 @@ which are placeholder-dependent (all money).
 
 A. Decision log (DECISIONS.md) · B. Security threat model (security.md) · C. Model card (models.md)
 · D. Data generation (data-generation.md) · E. Full evaluation tables (evaluation.md) · F. App
-screenshots · G. Repository access statement (private repository; available to examiners on request).
+screenshots · G. Repository access statement (public repository: github.com/dkojo/cargolens).
 
 ---
 
