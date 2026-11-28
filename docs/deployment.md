@@ -80,6 +80,31 @@ MSYS_NO_PATHCONV=1 docker compose --env-file .env.local exec api python -m cargo
 # open http://localhost
 ```
 
+## CI pipeline (Phase 6, step 1)
+
+`.github/workflows/ci.yml` runs on every pull request and every push to `main`, with the same checks as
+the dkmwebapp platform:
+
+| Stage | What it does | Fails the build when |
+|---|---|---|
+| Python tests | `pytest` (CPU PyTorch) | any test fails |
+| Web checks | TypeScript type check, lint | type errors or lint errors |
+| Gitleaks | secret scan over the full git history | a secret is found (accepted test fixture: `.gitleaksignore`) |
+| Trivy image | scans the production image | a fixable HIGH or CRITICAL vulnerability |
+| Trivy IaC | scans Terraform, Dockerfile, compose | a HIGH or CRITICAL misconfiguration (accepted, with reasons: `.trivyignore`) |
+| Publish (main only) | pushes `ghcr.io/dkojo/cargolens:<commit>` with SLSA provenance | |
+| SBOM (main only) | Syft SPDX bill of materials, attached as a signed attestation and a run artifact | |
+| Sign (main only) | keyless Cosign signature tied to this workflow's GitHub identity (public Rekor log) | |
+
+Verify a published image (replace the digest):
+
+```bash
+cosign verify ghcr.io/dkojo/cargolens@sha256:<digest>   --certificate-identity-regexp '^https://github.com/dkojo/cargolens/.github/workflows/ci.yml@'   --certificate-oidc-issuer https://token.actions.githubusercontent.com
+```
+
+The live EC2 demo still deploys from ECR with `infra/redeploy.sh`; later Phase 6 steps move CargoLens onto
+the dkmwebapp EKS cluster, where Kyverno admits only images signed by this pipeline.
+
 ## Deployment record
 
 | Date | Event |

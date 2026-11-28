@@ -13,11 +13,16 @@ RUN npm run build
 FROM python:3.13-slim AS runtime
 ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 PIP_NO_CACHE_DIR=1 PIP_DISABLE_PIP_VERSION_CHECK=1 \
     CARGOLENS_APP_DIR=/srv/app
-RUN useradd --system --uid 10001 --create-home --home-dir /home/cargolens cargolens \
+# Apply Debian security updates, then create the unprivileged runtime user.
+RUN apt-get update && apt-get upgrade -y --no-install-recommends && rm -rf /var/lib/apt/lists/* \
+ && useradd --system --uid 10001 --create-home --home-dir /home/cargolens cargolens \
  && mkdir -p /srv/app && chown cargolens /srv/app
 WORKDIR /app
 COPY requirements-api.txt .
-RUN pip install -r requirements-api.txt
+# pip is only needed at build time: removing it also removes the copies of urllib3, msgpack and
+# setuptools it bundles, which image scanners otherwise report.
+RUN pip install -r requirements-api.txt \
+ && pip uninstall -y pip setuptools wheel
 # Only the modules the serving tier needs.
 COPY cargolens/__init__.py cargolens/catalog.py cargolens/
 COPY cargolens/api/__init__.py cargolens/api/main.py cargolens/api/db.py cargolens/api/config.py \

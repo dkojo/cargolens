@@ -1,0 +1,14 @@
+# Accepted Trivy findings. Each one is deliberate; the reason is next to it.
+# Re-check this list whenever the architecture changes.
+
+# Security group allows all outbound traffic: the server must reach OS updates, ECR, S3, SSM and Let's Encrypt.
+# Restricting it would need VPC endpoints (extra monthly cost) for a proof of concept. Inbound is limited to
+# 443 from approved IPs and 80 for certificate renewal. (infra/terraform/main.tf, aws_vpc_security_group_egress_rule.all)
+AVD-AWS-0104
+AWS-0104
+
+# Artifacts bucket uses AWS-managed KMS keys (aws:kms), not a customer-managed key: data is still encrypted at
+# rest; a dedicated key adds cost and key administration with no benefit for public synthetic data. Revisit for
+# production. (infra/terraform/main.tf, aws_s3_bucket_server_side_encryption_configuration.artifacts)
+AVD-AWS-0132
+AWS-0132

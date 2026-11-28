@@ -216,3 +216,12 @@ both chain onto it. Verification then reported tampering that never happened. A 
 reproduced it on the old image (200 concurrent views: chain "broken" at entry 15) and confirmed the
 fix (3 × 200 concurrent views: 606 entries, chain valid). A tamper-evidence feature that raises
 false alarms would undermine trust in the very record it protects.
+
+### D-028: CI pipeline with the dkmwebapp supply-chain checks; signed images on GHCR (28 Nov 2026)
+**Decision:** A GitHub Actions workflow runs tests, Gitleaks, Trivy (image and IaC), Syft SBOM and keyless
+Cosign signing, matching the dkmwebapp pipeline. Signed images go to GitHub Container Registry for now.
+The runtime image drops pip after installing dependencies and applies Debian security updates.
+**Why:** First step of Phase 6 (deployment on the dkmwebapp platform). GHCR needs only the repository's
+own token, so this step changes no cloud infrastructure; the move to the platform's registry belongs with
+the EKS step. Removing pip cleared five HIGH findings (bundled urllib3, msgpack, setuptools) that the app
+never uses. Two IaC findings are accepted with reasons in `.trivyignore` (open egress, AWS-managed keys).

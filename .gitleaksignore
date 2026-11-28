@@ -1,0 +1,3 @@
+# Accepted Gitleaks findings (fingerprint = commit:file:rule:line). Each one is deliberate.
+# Fixed signing key used only by the API test fixture (tests/test_api.py); never used by any deployment.
+2eaa587b41e9d615c0d0e81a8050be13e9d8595a:tests/test_api.py:generic-api-key:15

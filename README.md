@@ -21,6 +21,7 @@ Technological Integration and Economic Impact."*
 | 3 | Backend API + officer web app (designed UI) | ✅ built (see below) |
 | 4 | Security hardening + private AWS deployment | ✅ deployed to AWS (private) ([docs/deployment.md](docs/deployment.md), [docs/security.md](docs/security.md)) |
 | 5 | Evaluation + cost-effectiveness model for the dissertation | ✅ done ([docs/evaluation.md](docs/evaluation.md)) |
+| 6 | Secure delivery on the dkmwebapp platform | 🔄 step 1 of 4: CI pipeline with Gitleaks, Trivy, SBOM (Syft) and keyless Cosign signing ([.github/workflows/ci.yml](.github/workflows/ci.yml)) |
 
 Dissertation support: [chapter plan](docs/dissertation/chapter-plan.md), [annotated references](docs/dissertation/references.md), [demo script](docs/presentation/demo-script.md).
 
