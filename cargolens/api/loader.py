@@ -87,8 +87,8 @@ def fetch(source: str, expected_sha256: str | None, workdir: Path) -> Path:
     with tarfile.open(archive, "r:gz") as tf:
         tf.extractall(out, filter="data")  # rejects absolute paths, '..', links outside, device files
     archive.unlink()
-    inner = [p for p in out.iterdir() if p.is_dir()]
-    return inner[0] if not (out / "manifest.json").exists() and len(inner) == 1 else out
+    # infra/publish-bundle.sh packs the bundle under bundle/; no other directory name from the archive is used
+    return out if (out / "manifest.json").exists() else out / "bundle"
 
 
 def _demo_passwords() -> dict[str, str]:
