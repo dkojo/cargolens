@@ -23,7 +23,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Literal
 
-from fastapi import Depends, FastAPI, HTTPException, Request, Response
+from fastapi import Depends, FastAPI, HTTPException, Query, Request, Response
 from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.responses import FileResponse
 from pydantic import BaseModel, Field
@@ -153,7 +153,7 @@ def _row(s: Shipment) -> dict:
 @app.get("/api/queue")
 def queue(band: str | None = None, status: str | None = None, q: str | None = None,
           regime: str | None = None, sort: Literal["risk", "arrival"] = "risk",
-          limit: int = 1000, offset: int = 0,
+          limit: int = Query(1000, ge=1, le=2000), offset: int = Query(0, ge=0),
           user: dict = Depends(require(*ALL_ROLES)), db: Session = Depends(get_db)) -> dict:
     stmt = select(Shipment)
     if band:
@@ -169,15 +169,16 @@ def queue(band: str | None = None, status: str | None = None, q: str | None = No
     total = db.scalar(select(func.count()).select_from(stmt.subquery()))
     # Order by the underlying probability: many shipments share a rounded score of 100.
     order = (Shipment.risk_probability.desc(), Shipment.id) if sort == "risk" else (Shipment.arrival_date.desc(), Shipment.id)
-    rows = db.scalars(stmt.order_by(*order).offset(offset).limit(min(limit, 2000))).all()
+    rows = db.scalars(stmt.order_by(*order).offset(offset).limit(limit)).all()
     return {"total": total, "items": [_row(s) for s in rows]}
 
 
 # ---------------------------------------------------------------------------- shipment detail
-def _get(db: Session, sid: str) -> Shipment:
+def _get(db: Session, sid: str, lock: bool = False) -> Shipment:
     if not SID.match(sid):
         raise HTTPException(404, "Shipment not found")
-    s = db.get(Shipment, sid)
+    # lock=True takes a row lock (Postgres) so two officers cannot both decide the same shipment.
+    s = db.get(Shipment, sid, with_for_update=lock)
     if not s:
         raise HTTPException(404, "Shipment not found")
     return s
@@ -232,7 +233,7 @@ def _simulated_outcome(gt: dict) -> dict:
 
 @app.post("/api/shipments/{sid}/decision", dependencies=[Depends(csrf)])
 def decide(sid: str, body: DecisionBody, user: dict = Depends(require(*DECIDERS)), db: Session = Depends(get_db)) -> dict:
-    s = _get(db, sid)
+    s = _get(db, sid, lock=True)
     if s.status != "pending":
         raise HTTPException(409, f"Already decided ({s.status})")
     payload: dict = {"risk_score": s.risk_score, "band": s.band}
@@ -240,7 +241,6 @@ def decide(sid: str, body: DecisionBody, user: dict = Depends(require(*DECIDERS)
     if body.action == "clear":
         s.status = "cleared"
     else:
-        outcome = None
         if get_settings().simulation:
             gt = db.get(GroundTruth, sid)
             outcome = _simulated_outcome(gt.data) if gt else None
@@ -328,8 +328,8 @@ def meta(user: dict = Depends(require(*ALL_ROLES))) -> dict:
 
 
 @app.get("/api/audit")
-def audit_log(limit: int = 200, user: dict = Depends(require("auditor", "supervisor")), db: Session = Depends(get_db)) -> list[dict]:
-    rows = db.scalars(select(AuditEntry).order_by(AuditEntry.id.desc()).limit(min(limit, 1000))).all()
+def audit_log(limit: int = Query(200, ge=1, le=1000), user: dict = Depends(require("auditor", "supervisor")), db: Session = Depends(get_db)) -> list[dict]:
+    rows = db.scalars(select(AuditEntry).order_by(AuditEntry.id.desc()).limit(limit)).all()
     return [{"id": e.id, "at": e.ts, "user": e.username, "role": e.role, "shipment_id": e.shipment_id,
              "action": e.action, "note": e.note, "hash": e.hash, "prev_hash": e.prev_hash} for e in rows]
 

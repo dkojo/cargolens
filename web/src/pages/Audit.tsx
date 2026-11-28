@@ -37,7 +37,11 @@ export default function AuditPage() {
                   <td className="num whitespace-nowrap px-4 py-2.5 text-ink-2">{e.at.replace('T', ' ').slice(0, 19)}</td>
                   <td className="whitespace-nowrap px-4 py-2.5 text-ink">{e.user} <span className="text-xs text-muted">({e.role})</span></td>
                   <td className="px-4 py-2.5"><span className={clsx('rounded px-1.5 py-0.5 text-xs font-semibold', e.action === 'viewed' ? 'bg-surface-2 text-muted' : 'bg-accent-soft text-accent')}>{e.action}</span></td>
-                  <td className="px-4 py-2.5"><Link to={`/shipments/${e.shipment_id}`} className="font-mono text-xs text-accent hover:underline">{e.shipment_id}</Link></td>
+                  <td className="px-4 py-2.5">
+                    {e.shipment_id.startsWith('CL-')
+                      ? <Link to={`/shipments/${e.shipment_id}`} className="font-mono text-xs text-accent hover:underline">{e.shipment_id}</Link>
+                      : <span className="text-xs text-muted">Sign-in event</span>}
+                  </td>
                   <td className="max-w-[220px] truncate px-4 py-2.5 text-ink-2" title={e.note}>{e.note || '–'}</td>
                   <td className="whitespace-nowrap px-4 py-2.5 font-mono text-[11px] text-muted">{e.hash.slice(0, 10)} ← {e.prev_hash.slice(0, 10)}</td>
                 </tr>

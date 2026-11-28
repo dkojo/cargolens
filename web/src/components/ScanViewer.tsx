@@ -1,6 +1,6 @@
 import clsx from 'clsx'
 import { Eye, Layers, Minus, Move, Plus, RotateCcw } from 'lucide-react'
-import { useRef, useState, type PointerEvent } from 'react'
+import { useEffect, useRef, useState, type PointerEvent } from 'react'
 import { api, type Meta, type ShipmentDetail } from '../lib/api'
 
 interface Props {
@@ -22,6 +22,7 @@ export function ScanViewer({ shipment, meta, highlight, highlightColor, revealBo
   const [pan, setPan] = useState({ x: 0, y: 0 })
   const drag = useRef<{ x: number; y: number; px: number; py: number } | null>(null)
   const box = useRef<HTMLDivElement>(null)
+  const [dragging, setDragging] = useState(false)
 
   const sections = shipment.analysis.scan.sections
   const conc = shipment.analysis.scan.concealment.regions
@@ -41,13 +42,32 @@ export function ScanViewer({ shipment, meta, highlight, highlightColor, revealBo
   }
   function down(e: PointerEvent) {
     if (zoom === 1) return
-    drag.current = { x: e.clientX, y: e.clientY, px: pan.x, py: pan.y };
+    drag.current = { x: e.clientX, y: e.clientY, px: pan.x, py: pan.y }
+    setDragging(true);
     (e.target as Element).setPointerCapture?.(e.pointerId)
   }
   function move(e: PointerEvent) {
     if (!drag.current) return
     setPan(clampPan(drag.current.px + e.clientX - drag.current.x, drag.current.py + e.clientY - drag.current.y))
   }
+
+  function up() {
+    drag.current = null
+    setDragging(false)
+  }
+  // Ctrl/Cmd + wheel zooms the scan. React wheel listeners are passive, so preventDefault (to stop the
+  // browser zooming the whole page) needs a native non-passive listener.
+  useEffect(() => {
+    const el = box.current
+    if (!el) return
+    const onWheel = (e: WheelEvent) => {
+      if (!(e.ctrlKey || e.metaKey)) return
+      e.preventDefault()
+      setZ(zoom - Math.sign(e.deltaY) * 0.25)
+    }
+    el.addEventListener('wheel', onWheel, { passive: false })
+    return () => el.removeEventListener('wheel', onWheel)
+  })
 
   const present = Array.from(new Set(sections.map((s) => s.category)))
 
@@ -73,9 +93,8 @@ export function ScanViewer({ shipment, meta, highlight, highlightColor, revealBo
 
       <div className="bg-[#e9ebef] p-3 dark:bg-[#0a0e14]">
         <div ref={box} className={clsx('relative w-full overflow-hidden rounded-lg bg-white', zoom > 1 ? 'cursor-grab active:cursor-grabbing' : '')}
-          style={{ aspectRatio: `${W} / ${H}` }} onPointerDown={down} onPointerMove={move} onPointerUp={() => (drag.current = null)}
-          onWheel={(e) => { if (e.ctrlKey || e.metaKey) { e.preventDefault(); setZ(zoom - Math.sign(e.deltaY) * 0.25) } }}>
-          <div className="absolute inset-0 origin-top-left" style={{ transform: `translate(${pan.x}px, ${pan.y}px) scale(${zoom})`, transition: drag.current ? 'none' : 'transform .15s ease-out' }}>
+          style={{ aspectRatio: `${W} / ${H}` }} onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up}>
+          <div className="absolute inset-0 origin-top-left" style={{ transform: `translate(${pan.x}px, ${pan.y}px) scale(${zoom})`, transition: dragging ? 'none' : 'transform .15s ease-out' }}>
             <img src={api.layer(shipment.id, 'scan')} alt={`X-ray scan of container ${shipment.container_id}`} className="scan-img absolute inset-0 h-full w-full" draggable={false} />
             {goods && <img src={api.layer(shipment.id, 'goods')} alt="" aria-hidden className="scan-img absolute inset-0 h-full w-full" style={{ opacity: opacity * 0.9 }} draggable={false} />}
             {heat && <img src={api.layer(shipment.id, 'heat')} alt="" aria-hidden className="scan-img absolute inset-0 h-full w-full" style={{ opacity }} draggable={false} />}

@@ -11,12 +11,20 @@ from __future__ import annotations
 import hashlib
 import json
 
-from sqlalchemy import select
+import threading
+
+from sqlalchemy import select, text
 from sqlalchemy.orm import Session
 
 from .db import AuditEntry, utcnow
 
 GENESIS = "0" * 64
+# Appends must be serialised: two concurrent requests reading the same "last" entry would fork the
+# chain, and verification would then report tampering that never happened. On Postgres a
+# transaction-scoped advisory lock (held until commit) serialises writers across threads and
+# processes. SQLite (development only) relies on a process-wide lock plus its own write lock.
+_AUDIT_LOCK_KEY = 0x0CA6_0A0D
+_local_lock = threading.Lock()
 
 
 def _digest(prev_hash: str, ts: str, username: str, role: str, shipment_id: str,
@@ -28,6 +36,15 @@ def _digest(prev_hash: str, ts: str, username: str, role: str, shipment_id: str,
 
 def append(db: Session, username: str, role: str, shipment_id: str, action: str, note: str = "",
            payload: dict | None = None) -> AuditEntry:
+    if db.get_bind().dialect.name == "postgresql":
+        db.execute(text("SELECT pg_advisory_xact_lock(:k)"), {"k": _AUDIT_LOCK_KEY})
+        return _append(db, username, role, shipment_id, action, note, payload)
+    with _local_lock:
+        return _append(db, username, role, shipment_id, action, note, payload)
+
+
+def _append(db: Session, username: str, role: str, shipment_id: str, action: str, note: str,
+            payload: dict | None) -> AuditEntry:
     last = db.scalars(select(AuditEntry).order_by(AuditEntry.id.desc()).limit(1)).first()
     prev = last.hash if last else GENESIS
     now = utcnow()

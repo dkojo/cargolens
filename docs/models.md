@@ -63,6 +63,11 @@ discussion point: some fraud is invisible to imaging and needs intelligence and 
 | Scan + paper (no context) | 0.973 | 84.2% | 34.9% | 8.5% |
 | **Full model** | **0.985** | **91.7%** | **36.8%** | **3.9%** |
 
+Random selection is one random draw over only 133 irregular test shipments, so its row is noisy (the
+expected detection at a 5% budget is 5%). Hit rates here use the training-time re-weighting and differ from
+[evaluation.md](evaluation.md) in the first decimal place. **For the dissertation, cite evaluation.md**, which
+recomputes every strategy with one method, adds bootstrap confidence intervals, and gives random 4.5%.
+
 Per-type detection when inspecting the top 20% (native prevalence): misdeclared goods 100%,
 undeclared items 100%, commercial goods in personal effects 91%, concealment 86%, under-declared
 weight 83%, HS misclassification 72%.
