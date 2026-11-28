@@ -1,0 +1,29 @@
+# Its own ALB (group "cargolens"), so it gets its own WAF: AWS-managed rules plus an allow-list of approved
+# IPs, the same restriction as the EC2 demo. The IPs live in Terraform's git-ignored local tfvars, not here.
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: cargolens
+  annotations:
+    alb.ingress.kubernetes.io/scheme: internet-facing
+    alb.ingress.kubernetes.io/target-type: ip
+    alb.ingress.kubernetes.io/listen-ports: '[{"HTTP":80},{"HTTPS":443}]'
+    alb.ingress.kubernetes.io/ssl-redirect: "443"
+    alb.ingress.kubernetes.io/ssl-policy: ELBSecurityPolicy-TLS13-1-2-2021-06
+    alb.ingress.kubernetes.io/healthcheck-path: /api/health
+    alb.ingress.kubernetes.io/group.name: cargolens
+    alb.ingress.kubernetes.io/wafv2-acl-name: {{ required "ingress.wafAclName: CargoLens is never exposed without its WAF" .Values.ingress.wafAclName }}
+spec:
+  ingressClassName: alb
+  tls:
+    - hosts: [{{ required "ingress.host" .Values.ingress.host }}]   # certificate found by host (ACM discovery)
+  rules:
+    - host: {{ .Values.ingress.host }}                               # ExternalDNS creates the record
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: cargolens
+                port: { name: http }
