@@ -174,7 +174,7 @@ def main() -> None:
 
     # E. per-type detection at a 25% budget (native prevalence ~20-22%, so every irregular COULD be caught:
     #    the bars then measure ranking quality per type, not the budget ceiling)
-    results["per_type_10pct"] = {
+    results["per_type_25pct"] = {
         ds: {k: per_type_detection(d["types"], d["y"], by(S)[k].score, 0.25) for k in ("context_only", "cargolens")}
         for ds, d, S in (("standard", std, S_std), ("stress", hard, S_hard))}
 
@@ -261,24 +261,26 @@ def figures(R, std, hard, S_std, S_hard, budgets, base):
     style(a1, "Containers inspected (%)", "Irregular shipments caught (%)", "Fig. 4a  Standard vs stress-test data")
     a1.set_ylim(0, 102); a1.set_xlim(0, 30)
     a1.legend(frameon=False, fontsize=8, loc="lower right")
-    types = [t for t in TYPE_LABELS if t in R["per_type_10pct"]["standard"]["cargolens"]]
-    x = np.arange(len(types))
-    w = 0.38
-    s_vals = [R["per_type_10pct"]["standard"]["cargolens"].get(t, 0) * 100 for t in types]
-    h_vals = [R["per_type_10pct"]["stress"]["cargolens"].get(t, 0) * 100 for t in types]
-    a2.bar(x - w / 2 - 0.01, s_vals, w, color=COLORS["cargolens"], label="Standard (v2 test)")
-    a2.bar(x + w / 2 + 0.01, h_vals, w, color=COLORS["scan_paper"], label="Stress test")
-    for xi, v in zip(x, s_vals):
-        a2.text(xi - w / 2, v + 1.5, f"{v:.0f}", ha="center", fontsize=7.5, color=INK2)
-    for xi, v in zip(x, h_vals):
-        a2.text(xi + w / 2, v + 1.5, f"{v:.0f}", ha="center", fontsize=7.5, color=INK2)
-    short = {"misdeclared_goods": "Misdeclared\ngoods", "underdeclared_weight": "Under-declared\nweight",
-             "concealment": "Conceal-\nment", "undeclared_items": "Undeclared\ngoods",
-             "hs_misclassification": "HS mis-\nclassification", "commercial_in_personal_effects": "Commercial\nin PE"}
-    a2.set_xticks(x, [short[t] for t in types], fontsize=7.5, color=INK2)
-    style(a2, None, "Caught when inspecting top 25% (%)", "Fig. 4b  CargoLens detection by irregularity type")
-    a2.set_ylim(0, 118)
-    a2.legend(frameon=False, fontsize=8, loc="upper center", bbox_to_anchor=(0.5, 1.0), ncol=2)
+    types = [t for t in TYPE_LABELS if t in R["per_type_25pct"]["standard"]["cargolens"]]
+    # Horizontal bars: category names sit on the y axis, so long labels never collide.
+    y = np.arange(len(types))[::-1]
+    h = 0.38
+    s_vals = [R["per_type_25pct"]["standard"]["cargolens"].get(t, 0) * 100 for t in types]
+    h_vals = [R["per_type_25pct"]["stress"]["cargolens"].get(t, 0) * 100 for t in types]
+    a2.barh(y + h / 2 + 0.01, s_vals, h, color=COLORS["cargolens"], label="Standard (v2 test)")
+    a2.barh(y - h / 2 - 0.01, h_vals, h, color=COLORS["scan_paper"], label="Stress test")
+    for yi, v in zip(y, s_vals):
+        a2.text(v + 1.2, yi + h / 2, f"{v:.0f}%", va="center", fontsize=8, color=INK2)
+    for yi, v in zip(y, h_vals):
+        a2.text(v + 1.2, yi - h / 2, f"{v:.0f}%", va="center", fontsize=8, color=INK2)
+    style(a2, "Caught when inspecting the top 25% (%)", None, "Fig. 4b  CargoLens detection by irregularity type")
+    a2.set_yticks(y, [TYPE_LABELS[t] for t in types], fontsize=9, color=INK2)
+    a2.tick_params(axis="y", length=0)
+    a2.set_xlim(0, 112)
+    a2.grid(axis="y", visible=False)
+    a2.grid(axis="x", color=GRID, lw=0.8)
+    a2.set_axisbelow(True)
+    a2.legend(frameon=False, fontsize=8, loc="lower center", bbox_to_anchor=(0.5, -0.32), ncol=2)
     fig.tight_layout()
     save(fig, "fig4_stress_robustness")
 
@@ -373,9 +375,9 @@ def write_report(R, base: CostParams):
     w("| Irregularity | Standard: CargoLens | Stress: CargoLens | Stress: trader/route |")
     w("|---|---|---|---|")
     for t, lab in TYPE_LABELS.items():
-        if t in R["per_type_10pct"]["standard"]["cargolens"]:
-            w(f"| {lab} | {R['per_type_10pct']['standard']['cargolens'][t]:.0%} | {R['per_type_10pct']['stress']['cargolens'].get(t, 0):.0%} | "
-              f"{R['per_type_10pct']['stress']['context_only'].get(t, 0):.0%} |")
+        if t in R["per_type_25pct"]["standard"]["cargolens"]:
+            w(f"| {lab} | {R['per_type_25pct']['standard']['cargolens'][t]:.0%} | {R['per_type_25pct']['stress']['cargolens'].get(t, 0):.0%} | "
+              f"{R['per_type_25pct']['stress']['context_only'].get(t, 0):.0%} |")
     w("\n![Fig. 4](figures/fig4_stress_robustness.png)\n")
 
     w("## 5. Sensitivity\n")
