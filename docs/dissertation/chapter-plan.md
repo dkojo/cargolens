@@ -100,7 +100,7 @@ Present CargoLens as the artefact. Keep code out of the text; use diagrams and s
 4. **Officer workflow:** risk queue → evidence → decision → audit (screenshots).
 5. **Security and accountability:** STRIDE summary, hash-chained audit trail, private AWS deployment.
    Cite [security.md](../security.md).
-6. **Engineering quality:** tests (45), reproducibility (seeds, one-command evaluation), decision log.
+6. **Engineering quality:** tests (46), reproducibility (seeds, one-command evaluation), decision log.
 
 ## Chapter 5: Results (~22%)
 

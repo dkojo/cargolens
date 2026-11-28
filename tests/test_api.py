@@ -152,3 +152,10 @@ def test_malformed_shipment_id_rejected(client):
     login(client, "officer")
     assert client.get("/api/shipments/..%2F..%2Fetc").status_code == 404
     assert client.get("/api/shipments/CL-T0/layers/..%2Fsecret").status_code == 404
+
+
+def test_queue_rejects_invalid_paging(client):
+    login(client, "officer")
+    assert client.get("/api/queue?limit=-1").status_code == 422
+    assert client.get("/api/queue?offset=-5").status_code == 422
+    assert client.get("/api/queue?limit=2").json()["total"] == 3

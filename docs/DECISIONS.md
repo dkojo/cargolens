@@ -207,3 +207,12 @@ palette) and the results chapter `docs/evaluation.md` from the saved models and 
 intervals (400 resamples) accompany the key metrics.
 **Why:** Every number in the dissertation can be traced to code and re-created exactly, and updated
 in one step when the placeholders are replaced with sourced figures.
+
+### D-027: Serialise audit-chain writes (28 Nov 2026, final review)
+**Decision:** Every audit append takes a Postgres transaction-scoped advisory lock (held until
+commit); development SQLite uses a process lock. Decisions also take a row lock on the shipment.
+**Why:** The final review found that two simultaneous requests could read the same "last" entry and
+both chain onto it. Verification then reported tampering that never happened. A local load test
+reproduced it on the old image (200 concurrent views: chain "broken" at entry 15) and confirmed the
+fix (3 × 200 concurrent views: 606 entries, chain valid). A tamper-evidence feature that raises
+false alarms would undermine trust in the very record it protects.

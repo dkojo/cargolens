@@ -19,7 +19,7 @@ This page is the threat model and the list of controls, each traceable to code o
 | Threat | Example | Controls |
 |---|---|---|
 | **S**poofing | Guessing an officer's password | bcrypt hashes (cost 12); login throttling (5 failures per 15 min per IP and per username, HTTP 429); random 16-char demo passwords; constant-time rejection of unknown usernames |
-| **T**ampering | Editing a decision after the fact | Hash-chained audit log (SHA-256 per entry, linked to the previous one), one-click verification, tests prove tampering is detected; bundle checksum verified before loading; ECR tags immutable |
+| **T**ampering | Editing a decision after the fact | Hash-chained audit log (SHA-256 per entry, linked to the previous one; writes serialised by a database lock so concurrent requests cannot fork the chain, D-027), one-click verification, tests prove tampering is detected; bundle checksum verified before loading; ECR tags immutable |
 | **R**epudiation | "I never cleared that container" | Every login, failed login, view, decision and logout is audited with user, role, time and client IP |
 | **I**nformation disclosure | Stolen cookie, network sniffing, public bucket | httpOnly + SameSite=Strict + Secure cookies; HTTPS only (Let's Encrypt via Caddy, HSTS); security group allows :443 only from listed IPs; S3 public access blocked, KMS-encrypted, TLS-only policy; EBS encrypted; secrets in SSM SecureString; ground truth in a separate table that never reaches screens or rankings |
 | **D**enial of service | Flooding the login endpoint | IP allow-list at the network edge; login throttling; small attack surface (no SSH, no public DB, no API docs in production) |
