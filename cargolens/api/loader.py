@@ -131,15 +131,13 @@ def load(bundle: Path, reset: bool = False, credentials_out: Path | None = None,
     db.commit()
 
     n = 0
-    with open(bundle / "rows.jsonl", encoding="utf-8") as fh:  # NOSONAR (S6549, see above)
-        for line in fh:
-            r = json.loads(line)
-            db.merge(dbm.Shipment(status="pending", **r))
-            n += 1
-    with open(bundle / "ground_truth.jsonl", encoding="utf-8") as fh:  # NOSONAR (S6549, see above)
-        for line in fh:
-            g = json.loads(line)
-            db.merge(dbm.GroundTruth(shipment_id=g["id"], data=g["data"]))
+    for line in (bundle / "rows.jsonl").read_text(encoding="utf-8").splitlines():  # NOSONAR (S6549, see above)
+        r = json.loads(line)
+        db.merge(dbm.Shipment(status="pending", **r))
+        n += 1
+    for line in (bundle / "ground_truth.jsonl").read_text(encoding="utf-8").splitlines():  # NOSONAR (S6549, see above)
+        g = json.loads(line)
+        db.merge(dbm.GroundTruth(shipment_id=g["id"], data=g["data"]))
     db.commit()
     db.close()
 

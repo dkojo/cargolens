@@ -1,6 +1,8 @@
 # Accepted Gitleaks findings (fingerprint = commit:file:rule:line). Each one is deliberate.
 # Fixed signing key used only by the API test fixture (tests/test_api.py); never used by any deployment.
 2eaa587b41e9d615c0d0e81a8050be13e9d8595a:tests/test_api.py:generic-api-key:15
-# Not a secret: the chart value "secretKey: dkm/cargolens" was the NAME of the Secrets Manager secret. It was
-# renamed to secretName in the next commit of the same pull request; this matches the commit before the rename.
+# Not a secret: a Helm chart value that held the NAME of the Secrets Manager secret (dkm/cargolens), under a key
+# Gitleaks reads as an API key. Renamed to secretName in the next commit of the same pull request.
 b10c8642c4095d1a6e8fd1bab081ffa266f98eb5:deploy/helm/cargolens/values.yaml:generic-api-key:18
+# The first wording of the comment above quoted that value, so the same match appears in this file's commit.
+113b001049b83759951b0facb1a20efff1e28724:.gitleaksignore:generic-api-key:4
