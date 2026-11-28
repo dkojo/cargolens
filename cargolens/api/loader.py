@@ -50,17 +50,16 @@ def _sha256_file(path: Path) -> str:
 
 
 def _local_path(source: str) -> Path:
-    """Resolve a local bundle path and confine it to the bundle roots, so a mistaken or injected argument
-    cannot make the loader read elsewhere: /bundle (the container mount) and CARGOLENS_BUNDLE_ROOT
-    (default: the working directory)."""
-    path = os.path.realpath(source)
-    for allowed in ("/bundle", os.environ.get("CARGOLENS_BUNDLE_ROOT") or os.getcwd()):
-        root = os.path.realpath(allowed)
-        if path == root:
-            return Path(root)
-        if path.startswith(root.rstrip(os.sep) + os.sep):
-            return Path(path)
-    raise SystemExit("Bundle path is outside /bundle and CARGOLENS_BUNDLE_ROOT. Refusing to read it.")
+    """Match a local bundle argument against the bundles that exist: /bundle (the container mount), and
+    CARGOLENS_BUNDLE_ROOT (default data/) and its direct children. The argument only selects an entry from
+    this list; it is never used as a path itself, so it cannot make the loader read elsewhere."""
+    wanted = os.path.realpath(source)
+    root = Path(os.environ.get("CARGOLENS_BUNDLE_ROOT") or "data")
+    known = [Path("/bundle"), root, *(root.iterdir() if root.is_dir() else [])]
+    for candidate in known:
+        if os.path.realpath(candidate) == wanted:
+            return candidate
+    raise SystemExit("Not a known bundle (outside /bundle and CARGOLENS_BUNDLE_ROOT). Refusing to read it.")
 
 
 def fetch(source: str, expected_sha256: str | None, workdir: Path) -> Path:
