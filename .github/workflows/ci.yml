@@ -165,4 +165,6 @@ jobs:
 
       - name: Record digest
         if: github.event_name != 'pull_request'
-        run: echo "Signed image ${{ env.IMAGE }}@${{ steps.push.outputs.digest }}" >> "$GITHUB_STEP_SUMMARY"
+        env:
+          DIGEST: ${{ steps.push.outputs.digest }}
+        run: echo "Signed image ${IMAGE}@${DIGEST}" >> "$GITHUB_STEP_SUMMARY"
