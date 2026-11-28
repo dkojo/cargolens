@@ -27,29 +27,29 @@ export default function HowItWorks() {
     <div className="pb-12">
       <PageHeader title="How CargoLens decides" subtitle="Five components, each producing evidence an officer can check. No single black box." />
       <div className="space-y-5 px-4 md:px-8">
-        <div className="flex flex-col items-stretch gap-3 lg:flex-row lg:items-center">
+        <div className="flex flex-col items-stretch gap-3 lg:flex-row">
           <Step icon={<FileSearch size={18} />} title="Read the declaration" kind="Rules · tariff">
             Maps each HS code to its goods and duty rate, checks the description matches the code, flags implausible value per kg,
             and notes repeated personal-effects claims.
           </Step>
-          <ArrowRight className="mx-auto hidden shrink-0 text-muted lg:block" />
+          <ArrowRight className="mx-auto hidden shrink-0 self-center text-muted lg:block" />
           <Step icon={<Scale size={18} />} title="Weigh it from the scan" kind="Physics · no AI">
             X-ray attenuation is proportional to mass (Beer-Lambert), so the scan carries its own weight estimate with a measured ±5% error.
           </Step>
-          <ArrowRight className="mx-auto hidden shrink-0 text-muted lg:block" />
+          <ArrowRight className="mx-auto hidden shrink-0 self-center text-muted lg:block" />
           <Step icon={<Layers size={18} />} title="Map the goods" kind="AI · segmentation">
             A U-Net labels every pixel as one of 9 goods types or possible concealment. The coloured map you see is the model's actual output, not an afterthought.
           </Step>
         </div>
-        <div className="flex flex-col items-stretch gap-3 lg:flex-row lg:items-center">
+        <div className="flex flex-col items-stretch gap-3 lg:flex-row">
           <Step icon={<ShieldCheck size={18} />} title="Compare and explain" kind="Rules over evidence">
             The mismatch engine turns gaps between paperwork and scan into reason cards, each with its numbers and the scan region it refers to.
           </Step>
-          <ArrowRight className="mx-auto hidden shrink-0 text-muted lg:block" />
+          <ArrowRight className="mx-auto hidden shrink-0 self-center text-muted lg:block" />
           <Step icon={<Brain size={18} />} title="Rank by risk" kind="AI · gradient boosting">
             Combines all evidence with trader and route history into a 0–100 score. Every score comes with the exact factors that drove it, and stronger evidence can never lower it.
           </Step>
-          <ArrowRight className="mx-auto hidden shrink-0 text-muted lg:block" />
+          <ArrowRight className="mx-auto hidden shrink-0 self-center text-muted lg:block" />
           <Step icon={<Gauge size={18} />} title="Officer decides" kind="Human in the loop">
             The system recommends; officers decide. Every view and decision is sealed in a hash-chained audit trail.
           </Step>

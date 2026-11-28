@@ -23,6 +23,7 @@ export default function Dashboard() {
   const curve = sim ? [{ budget_pct: 0, detection_rate: 0, hit_rate: 0, inspections: 0, detected: 0, revenue_usd: 0 }, ...sim.targeting_curve]
     .map((c) => ({ ...c, model: +(c.detection_rate * 100).toFixed(1), random: c.budget_pct })) : []
   const flagData = Object.entries(s.flags).map(([code, n]) => ({ code, label: meta.data?.flags[code] ?? code, n })).slice(0, 10)
+  const flagMax = Math.max(1, ...flagData.map((f) => f.n))
   const mc = meta.data?.model_card
 
   return (
@@ -108,18 +109,20 @@ export default function Dashboard() {
 
         <section className="card">
           <CardHeader title="What the system is flagging" subtitle="Shipments carrying each finding (notes excluded)" />
-          <div className="h-64 p-4">
-            <ResponsiveContainer>
-              <BarChart data={flagData} layout="vertical" margin={{ top: 0, right: 36, bottom: 0, left: 8 }}>
-                <XAxis type="number" hide />
-                <YAxis type="category" dataKey="label" {...axis} width={210} fontSize={11} />
-                <Tooltip cursor={{ fill: 'var(--surface-2)' }} content={({ active, payload }) => active && payload?.length ? <TipBox><b className="text-ink">{payload[0].payload.n}</b> <span className="text-ink-2">shipments: {payload[0].payload.label}</span></TipBox> : null} />
-                <Bar dataKey="n" fill={SERIES} radius={[0, 4, 4, 0]} maxBarSize={16}>
-                  <LabelList dataKey="n" position="right" fontSize={11} fill="var(--ink-2)" />
-                </Bar>
-              </BarChart>
-            </ResponsiveContainer>
-          </div>
+          {/* Plain HTML bars: long finding names sit above their bar, so labels never collide. */}
+          <ul className="space-y-3 p-5" aria-label="Shipments carrying each finding">
+            {flagData.map((f) => (
+              <li key={f.code}>
+                <div className="flex items-baseline justify-between gap-3 text-sm">
+                  <span className="text-ink-2">{f.label}</span>
+                  <span className="num font-semibold text-ink">{f.n}</span>
+                </div>
+                <div className="mt-1 h-2 rounded bg-surface-2">
+                  <div className="h-2 rounded" style={{ width: `${(f.n / flagMax) * 100}%`, background: SERIES }} />
+                </div>
+              </li>
+            ))}
+          </ul>
         </section>
       </div>
     </div>

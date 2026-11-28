@@ -31,18 +31,18 @@
   },
   "type_revenue_winsorised": {
     "standard": {
-      "commercial_in_personal_effects": 6624.239545454545,
       "undeclared_items": 15173.129107142851,
-      "misdeclared_goods": 62168.932884615395,
+      "commercial_in_personal_effects": 6624.239545454545,
+      "hs_misclassification": 40740.932482758544,
       "underdeclared_weight": 4839.409624999999,
-      "hs_misclassification": 40740.932482758544
+      "misdeclared_goods": 62168.932884615395
     },
     "stress": {
-      "commercial_in_personal_effects": 11377.498818181815,
       "undeclared_items": 34756.554526315784,
-      "misdeclared_goods": 91811.65358490565,
+      "commercial_in_personal_effects": 11377.498818181815,
+      "hs_misclassification": 19492.51113207547,
       "underdeclared_weight": 4315.746824999993,
-      "hs_misclassification": 19492.51113207547
+      "misdeclared_goods": 91811.65358490565
     }
   },
   "targeting": {
@@ -1335,7 +1335,7 @@
       ]
     }
   },
-  "per_type_10pct": {
+  "per_type_25pct": {
     "standard": {
       "context_only": {
         "commercial_in_personal_effects": 0.818,

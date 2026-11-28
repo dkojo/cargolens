@@ -17,7 +17,7 @@ import secrets
 import shutil
 from pathlib import Path
 
-from sqlalchemy import delete
+from sqlalchemy import delete, text
 
 from . import db as dbm
 from .config import get_settings
@@ -43,6 +43,9 @@ def load(bundle: Path, reset: bool = False, credentials_out: Path | None = None)
     if reset:
         for table in (dbm.AuditEntry, dbm.RevokedToken, dbm.GroundTruth, dbm.Shipment, dbm.User):
             db.execute(delete(table))
+        if db.get_bind().dialect.name == "postgresql":
+            # A fresh audit trail should start at entry #1, not continue the old numbering.
+            db.execute(text("ALTER SEQUENCE IF EXISTS audit_log_id_seq RESTART WITH 1"))
         db.commit()
 
     creds = []
