@@ -1,0 +1,37 @@
+# Loads the shipments into PostgreSQL before the API pods start. --if-empty: a redeploy keeps officers'
+# decisions and the audit trail; only a fresh database (a new platform session) is loaded.
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: cargolens-load
+  annotations:
+    argocd.argoproj.io/hook: Sync
+    argocd.argoproj.io/hook-delete-policy: BeforeHookCreation
+    argocd.argoproj.io/sync-wave: "0"
+spec:
+  backoffLimit: 3
+  activeDeadlineSeconds: 600
+  template:
+    metadata:
+      labels: { app: cargolens-load }
+    spec:
+      serviceAccountName: cargolens
+      automountServiceAccountToken: false
+      restartPolicy: Never
+      securityContext: {{- include "cargolens.podSecurity" . | nindent 8 }}
+      affinity: {{- include "cargolens.karpenterOnly" . | nindent 8 }}
+      containers:
+        - name: load
+          image: {{ include "cargolens.image" . | quote }}
+          command: [python]
+          args:
+            {{- include "cargolens.loadArgs" . | nindent 12 }}
+            - --if-empty
+          env: {{- include "cargolens.env" . | nindent 12 }}
+          envFrom: {{- include "cargolens.envFrom" . | nindent 12 }}
+          resources: {{- toYaml .Values.resources | nindent 12 }}
+          securityContext: {{- include "cargolens.containerSecurity" . | nindent 12 }}
+          volumeMounts: {{- include "cargolens.volumeMounts" . | nindent 12 }}
+      volumes:
+        - { name: app, emptyDir: {} }
+        - { name: tmp, emptyDir: {} }

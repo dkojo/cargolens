@@ -71,15 +71,30 @@ jobs:
       - name: Lint
         run: npm run lint
 
+  chart-checks:
+    name: Helm chart lint
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Lint and render the chart with the production values
+        run: |
+          helm lint --strict deploy/helm/cargolens -f deploy/helm/values-prod.yaml
+          helm template cargolens deploy/helm/cargolens -f deploy/helm/values-prod.yaml > /dev/null
+
   pipeline:
     name: Build, scan, sign and publish
-    needs: [python-tests, web-checks]
+    needs: [python-tests, web-checks, chart-checks]
     runs-on: ubuntu-latest
     timeout-minutes: 30
     permissions:
       contents: read
       packages: write   # push the image to GitHub Container Registry
       id-token: write   # Cosign keyless signing (OIDC identity of this workflow)
+    outputs:
+      digest: ${{ steps.push.outputs.digest }}
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -169,3 +184,29 @@ jobs:
         env:
           DIGEST: ${{ steps.push.outputs.digest }}
         run: echo "Signed image ${IMAGE}@${DIGEST}" >> "$GITHUB_STEP_SUMMARY"
+
+  gitops:
+    name: Deploy by digest (GitOps)
+    needs: pipeline
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write   # this job only: commit the signed digest to deploy/helm/values-prod.yaml
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      # Argo CD on the dkmwebapp platform deploys whatever values-prod.yaml says, and Kyverno admits it only if
+      # this digest carries this workflow's signature. A push made with GITHUB_TOKEN starts no new CI run.
+      - name: Commit the new digest
+        env:
+          DIGEST: ${{ needs.pipeline.outputs.digest }}
+        run: |
+          VERSION="${GITHUB_SHA::7}"
+          sed -i -E "s|^(  digest: ).*|\1\"${DIGEST}\"|; s|^(  version: ).*|\1\"${VERSION}\"|" deploy/helm/values-prod.yaml
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -am "Deploy cargolens ${VERSION}"
+          git pull --rebase --quiet origin main
+          git push origin HEAD:main

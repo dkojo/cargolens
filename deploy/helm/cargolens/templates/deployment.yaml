@@ -1,0 +1,68 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: cargolens
+  annotations:
+    argocd.argoproj.io/sync-wave: "1"     # after the load Job has filled the database
+spec:
+  replicas: {{ .Values.replicas }}
+  selector:
+    matchLabels: { app: cargolens }
+  strategy:
+    type: RollingUpdate
+    rollingUpdate: { maxSurge: 1, maxUnavailable: 0 }
+  template:
+    metadata:
+      labels:
+        app: cargolens
+        version: {{ .Values.image.version | quote }}
+    spec:
+      serviceAccountName: cargolens
+      automountServiceAccountToken: false
+      terminationGracePeriodSeconds: 30
+      securityContext: {{- include "cargolens.podSecurity" . | nindent 8 }}
+      affinity: {{- include "cargolens.karpenterOnly" . | nindent 8 }}
+      topologySpreadConstraints:
+        - maxSkew: 1
+          topologyKey: topology.kubernetes.io/zone
+          whenUnsatisfiable: ScheduleAnyway
+          labelSelector: { matchLabels: { app: cargolens } }
+      initContainers:
+        # Each pod serves the scan images from its own disk: fetch the pinned bundle, copy only the images
+        - name: scans
+          image: {{ include "cargolens.image" . | quote }}
+          command: [python]
+          args:
+            {{- include "cargolens.loadArgs" . | nindent 12 }}
+            - --files-only
+          env: {{- include "cargolens.env" . | nindent 12 }}
+          envFrom: {{- include "cargolens.envFrom" . | nindent 12 }}
+          resources: {{- toYaml .Values.resources | nindent 12 }}
+          securityContext: {{- include "cargolens.containerSecurity" . | nindent 12 }}
+          volumeMounts: {{- include "cargolens.volumeMounts" . | nindent 12 }}
+      containers:
+        - name: api
+          image: {{ include "cargolens.image" . | quote }}
+          ports:
+            - { name: http, containerPort: 8000 }
+          env: {{- include "cargolens.env" . | nindent 12 }}
+          envFrom: {{- include "cargolens.envFrom" . | nindent 12 }}
+          resources: {{- toYaml .Values.resources | nindent 12 }}
+          securityContext: {{- include "cargolens.containerSecurity" . | nindent 12 }}
+          lifecycle:
+            preStop:
+              sleep: { seconds: 15 }          # keep serving while the ALB deregisters the pod
+          startupProbe:
+            httpGet: { path: /api/health, port: http }
+            periodSeconds: 3
+            failureThreshold: 40
+          livenessProbe:
+            httpGet: { path: /api/health, port: http }
+            periodSeconds: 10
+          readinessProbe:
+            httpGet: { path: /api/health, port: http }
+            periodSeconds: 5
+          volumeMounts: {{- include "cargolens.volumeMounts" . | nindent 12 }}
+      volumes:
+        - { name: app, emptyDir: { sizeLimit: 256Mi } }
+        - { name: tmp, emptyDir: { sizeLimit: 64Mi } }

@@ -1,0 +1,24 @@
+# Defaults. The live values (image digest, bundle checksum, host) are in ../values-prod.yaml.
+image:
+  repository: ghcr.io/dkojo/cargolens
+  digest: ""           # set by CI after the image is signed; Kyverno only admits signed digests
+  version: ""
+
+replicas: 2
+
+bundle:
+  # SHA-256 of the bundle archive in private S3. The S3 URI itself comes from Secrets Manager, so no bucket
+  # name (or account ID) is in Git. A different archive under the same name fails the checksum and never loads.
+  sha256: ""
+
+ingress:
+  host: ""
+  wafAclName: ""       # the WAF that limits CargoLens to approved IPs (dkmwebapp infra/platform/cargolens.tf)
+
+secretName: dkm/cargolens   # name of the Secrets Manager secret External Secrets syncs (not a secret itself)
+
+awsRegion: us-east-1
+
+resources:
+  requests: { cpu: 100m, memory: 256Mi }
+  limits: { memory: 512Mi }

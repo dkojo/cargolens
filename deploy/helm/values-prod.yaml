@@ -1,0 +1,12 @@
+# Production values for the dkmwebapp platform. CI rewrites image.digest and image.version after each signed
+# publish on main ("Deploy cargolens <commit>"); Argo CD deploys whatever this file says.
+image:
+  digest: "sha256:25b95d644fd1619a14101989ca828ed6f566952980bb7163de50de2bfe429d77"
+  version: "c7cc5bb"
+
+bundle:
+  sha256: "9c5b3f83986e4e5dd2b8a2e560ddb2db23d37843fe66a07c5dd0f68a18e59565"
+
+ingress:
+  host: cargolens.danielkojomegbenu.com
+  wafAclName: dkm-cargolens

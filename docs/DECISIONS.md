@@ -229,3 +229,21 @@ SonarQube Cloud's quality gate then failed the pull request (security rating C) 
 installed unverified and with install scripts enabled. Rather than suppress it, Python packages now come
 from hash-locked files as wheels only (`requirements-api.lock`, `requirements-ci.lock`) and npm runs with
 `--ignore-scripts`; CI no longer installs the project in editable mode (pytest imports it from the checkout).
+
+### D-029: CargoLens as a second tenant on the dkmwebapp EKS platform (28 Nov 2026)
+**Decision:** Argo CD on the dkmwebapp platform deploys CargoLens from this repository's Helm chart
+(`deploy/helm`), pinned to the digest that CI signed and committed. Kyverno admits only
+`ghcr.io/dkojo/cargolens@sha256:...` images signed by this repository's `ci.yml` on `main`. The images stay on
+GHCR rather than the platform's ECR. The data bundle is a SHA-256-pinned archive in CargoLens's existing private
+S3 bucket, read through EKS Pod Identity. PostgreSQL is a session-scoped RDS instance. Secrets come from AWS
+Secrets Manager through External Secrets. The app keeps its own ALB and WAF, limited to approved IPs.
+**Why:** It reuses the platform's controls (GitOps, admission, Pod Security `restricted`, Pod Identity, External
+Secrets, WAF) unchanged instead of inventing new ones; the namespace gets the same two image rules as `dkm`.
+GHCR is public and anonymous to read, so neither CI nor Kyverno needs cross-account registry credentials.
+Publishing the data publicly (for example as a release asset) was rejected: it stays private, like on EC2.
+A separate ALB is needed because a WAF attaches to a whole ALB, and dkmwebapp's API must stay public while
+CargoLens must not. Redeploys keep officers' decisions (the load Job runs with `--if-empty`); each new platform
+session starts from a freshly loaded database. The EC2 deployment remains the always-on demo.
+**Trade-offs:** Each pod downloads the 41 MB bundle at start (seconds; a shared volume would need EFS). The
+login throttle is per pod, so two replicas allow up to twice the failed attempts before throttling; the WAF
+rate limit still applies per IP.
