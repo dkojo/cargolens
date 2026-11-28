@@ -44,6 +44,7 @@ nodeAffinity:
     nodeSelectorTerms:
       - matchExpressions:
           - { key: karpenter.sh/nodepool, operator: Exists }
+          - { key: kubernetes.io/arch, operator: In, values: [amd64] }   # CI builds and scans amd64 only; the pool also has Graviton
 {{- end }}
 
 {{- define "cargolens.volumeMounts" -}}
