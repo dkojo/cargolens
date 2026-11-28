@@ -7,7 +7,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 export MSYS_NO_PATHCONV=1
-[ -f data/bundle/manifest.json ] || { echo "No bundle. Run: python -m cargolens.api.bundle"; exit 1; }
+[[ -f data/bundle/manifest.json ]] || { echo "No bundle. Run: python -m cargolens.api.bundle"; exit 1; }
 REGION=$(awk -F'"' '/^region/{print $2}' infra/terraform/terraform.tfvars 2>/dev/null || true); REGION=${REGION:-us-east-1}
 BUCKET=$(terraform -chdir=infra/terraform output -raw artifacts_bucket | tr -d '\r')
 

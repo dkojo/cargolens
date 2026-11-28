@@ -94,8 +94,10 @@ def copy_files(bundle: Path) -> None:
 def load(bundle: Path, reset: bool = False, credentials_out: Path | None = None,
          if_empty: bool = False, files_only: bool = False) -> dict:
     settings = get_settings()
-    manifest = json.loads((bundle / "manifest.json").read_text())
-    digest = hashlib.sha256((bundle / "rows.jsonl").read_bytes()).hexdigest()
+    # NOSONAR below (S6549, filesystem oracle): `bundle` is a directory the operator passes on the command line,
+    # or the loader's own temp directory for archives; only the bundle's fixed file names are read from it.
+    manifest = json.loads((bundle / "manifest.json").read_text())  # NOSONAR
+    digest = hashlib.sha256((bundle / "rows.jsonl").read_bytes()).hexdigest()  # NOSONAR
     if digest != manifest["rows_sha256"]:
         raise SystemExit("Bundle checksum mismatch: rows.jsonl was altered or truncated. Refusing to load.")
 
@@ -129,12 +131,12 @@ def load(bundle: Path, reset: bool = False, credentials_out: Path | None = None,
     db.commit()
 
     n = 0
-    with open(bundle / "rows.jsonl", encoding="utf-8") as fh:
+    with open(bundle / "rows.jsonl", encoding="utf-8") as fh:  # NOSONAR (S6549, see above)
         for line in fh:
             r = json.loads(line)
             db.merge(dbm.Shipment(status="pending", **r))
             n += 1
-    with open(bundle / "ground_truth.jsonl", encoding="utf-8") as fh:
+    with open(bundle / "ground_truth.jsonl", encoding="utf-8") as fh:  # NOSONAR (S6549, see above)
         for line in fh:
             g = json.loads(line)
             db.merge(dbm.GroundTruth(shipment_id=g["id"], data=g["data"]))
