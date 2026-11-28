@@ -15,6 +15,7 @@ ROW = {"id": "CL-L0", "arrival_date": "2026-11-20", "container_id": "CLXU0000000
 @pytest.fixture()
 def env(tmp_path, monkeypatch):
     monkeypatch.setenv("CARGOLENS_APP_DIR", str(tmp_path / "app"))
+    monkeypatch.setenv("CARGOLENS_BUNDLE_ROOT", str(tmp_path))
     monkeypatch.delenv("CARGOLENS_DEMO_PASSWORDS", raising=False)
     from cargolens.api import config, db as dbm
     config.get_settings.cache_clear()
@@ -51,6 +52,16 @@ def count_shipments():
         return s.query(dbm.Shipment).count()
     finally:
         s.close()
+
+
+def test_local_paths_outside_the_bundle_roots_are_refused(env, monkeypatch):
+    from cargolens.api import loader
+    bundle = make_bundle(env)
+    (env / "root").mkdir()
+    monkeypatch.setenv("CARGOLENS_BUNDLE_ROOT", str(env / "root"))
+    for source in (bundle, env / "root" / ".." / "bundle"):
+        with pytest.raises(SystemExit, match="outside"):
+            loader.main([str(source)])
 
 
 def test_archive_must_be_pinned(env):

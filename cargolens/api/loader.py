@@ -49,15 +49,30 @@ def _sha256_file(path: Path) -> str:
     return h.hexdigest()
 
 
+def _local_path(source: str) -> Path:
+    """Resolve a local bundle path and confine it to the bundle roots, so a mistaken or injected argument
+    cannot make the loader read elsewhere: /bundle (the container mount) and CARGOLENS_BUNDLE_ROOT
+    (default: the working directory)."""
+    path = os.path.realpath(source)
+    for allowed in ("/bundle", os.environ.get("CARGOLENS_BUNDLE_ROOT") or os.getcwd()):
+        root = os.path.realpath(allowed)
+        if path == root:
+            return Path(root)
+        if path.startswith(root.rstrip(os.sep) + os.sep):
+            return Path(path)
+    raise SystemExit("Bundle path is outside /bundle and CARGOLENS_BUNDLE_ROOT. Refusing to read it.")
+
+
 def fetch(source: str, expected_sha256: str | None, workdir: Path) -> Path:
     """Return a local bundle directory. A directory is used as is; a .tar.gz (local path or s3:// URI)
     must match expected_sha256 before anything in it is read."""
-    if not source.startswith("s3://") and Path(source).is_dir():
-        return Path(source)
+    local = None if source.startswith("s3://") else _local_path(source)
+    if local is not None and local.is_dir():
+        return local
     if not expected_sha256:
         raise SystemExit("A bundle archive needs --sha256: refusing to load an unpinned archive.")
     archive = workdir / "bundle.tar.gz"
-    if source.startswith("s3://"):
+    if local is None:
         import boto3  # only needed for remote bundles; credentials come from EKS Pod Identity
         bucket, _, key = source[len("s3://"):].partition("/")
         # The bucket must belong to the expected AWS account (CARGOLENS_BUNDLE_BUCKET_OWNER, from Secrets
@@ -65,7 +80,7 @@ def fetch(source: str, expected_sha256: str | None, workdir: Path) -> Path:
         owner = os.environ.get("CARGOLENS_BUNDLE_BUCKET_OWNER") or boto3.client("sts").get_caller_identity()["Account"]
         boto3.client("s3").download_file(bucket, key, str(archive), ExtraArgs={"ExpectedBucketOwner": owner})
     else:
-        shutil.copy(source, archive)
+        shutil.copy(local, archive)
     actual = _sha256_file(archive)
     if actual != expected_sha256.lower():
         raise SystemExit(f"Bundle archive checksum mismatch (got {actual[:16]}...). Refusing to load.")
@@ -94,10 +109,8 @@ def copy_files(bundle: Path) -> None:
 def load(bundle: Path, reset: bool = False, credentials_out: Path | None = None,
          if_empty: bool = False, files_only: bool = False) -> dict:
     settings = get_settings()
-    # NOSONAR below (S6549, filesystem oracle): `bundle` is a directory the operator passes on the command line,
-    # or the loader's own temp directory for archives; only the bundle's fixed file names are read from it.
-    manifest = json.loads((bundle / "manifest.json").read_text())  # NOSONAR
-    digest = hashlib.sha256((bundle / "rows.jsonl").read_bytes()).hexdigest()  # NOSONAR
+    manifest = json.loads((bundle / "manifest.json").read_text())
+    digest = hashlib.sha256((bundle / "rows.jsonl").read_bytes()).hexdigest()
     if digest != manifest["rows_sha256"]:
         raise SystemExit("Bundle checksum mismatch: rows.jsonl was altered or truncated. Refusing to load.")
 
@@ -131,11 +144,11 @@ def load(bundle: Path, reset: bool = False, credentials_out: Path | None = None,
     db.commit()
 
     n = 0
-    for line in (bundle / "rows.jsonl").read_text(encoding="utf-8").splitlines():  # NOSONAR (S6549, see above)
+    for line in (bundle / "rows.jsonl").read_text(encoding="utf-8").splitlines():
         r = json.loads(line)
         db.merge(dbm.Shipment(status="pending", **r))
         n += 1
-    for line in (bundle / "ground_truth.jsonl").read_text(encoding="utf-8").splitlines():  # NOSONAR (S6549, see above)
+    for line in (bundle / "ground_truth.jsonl").read_text(encoding="utf-8").splitlines():
         g = json.loads(line)
         db.merge(dbm.GroundTruth(shipment_id=g["id"], data=g["data"]))
     db.commit()
