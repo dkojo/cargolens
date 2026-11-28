@@ -21,6 +21,8 @@ Technological Integration and Economic Impact."*
 | 4 | Security hardening + private AWS deployment | ✅ deployed to AWS (private) ([docs/deployment.md](docs/deployment.md), [docs/security.md](docs/security.md)) |
 | 5 | Evaluation + cost-effectiveness model for the dissertation | ✅ done ([docs/evaluation.md](docs/evaluation.md)) |
 
+Dissertation support: [chapter plan](docs/dissertation/chapter-plan.md), [annotated references](docs/dissertation/references.md), [demo script](docs/presentation/demo-script.md).
+
 See [docs/PLAN.md](docs/PLAN.md) for the full plan and timeline, [docs/DECISIONS.md](docs/DECISIONS.md)
 for the reasoning behind each choice, and [docs/data-generation.md](docs/data-generation.md)
 for how the synthetic data is made.
