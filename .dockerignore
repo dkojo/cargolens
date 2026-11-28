@@ -1,6 +1,7 @@
 # Keep the build context small and free of data, models, secrets and local tooling.
 **
 !requirements-api.txt
+!requirements-api.lock
 !cargolens/__init__.py
 !cargolens/catalog.py
 !cargolens/api/

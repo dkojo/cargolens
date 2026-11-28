@@ -225,3 +225,7 @@ The runtime image drops pip after installing dependencies and applies Debian sec
 own token, so this step changes no cloud infrastructure; the move to the platform's registry belongs with
 the EKS step. Removing pip cleared five HIGH findings (bundled urllib3, msgpack, setuptools) that the app
 never uses. Two IaC findings are accepted with reasons in `.trivyignore` (open egress, AWS-managed keys).
+SonarQube Cloud's quality gate then failed the pull request (security rating C) because dependencies were
+installed unverified and with install scripts enabled. Rather than suppress it, Python packages now come
+from hash-locked files as wheels only (`requirements-api.lock`, `requirements-ci.lock`) and npm runs with
+`--ignore-scripts`; CI no longer installs the project in editable mode (pytest imports it from the checkout).

@@ -99,7 +99,25 @@ the dkmwebapp platform:
 Verify a published image (replace the digest):
 
 ```bash
-cosign verify ghcr.io/dkojo/cargolens@sha256:<digest>   --certificate-identity-regexp '^https://github.com/dkojo/cargolens/.github/workflows/ci.yml@'   --certificate-oidc-issuer https://token.actions.githubusercontent.com
+cosign verify ghcr.io/dkojo/cargolens@sha256:<digest> \
+  --certificate-identity-regexp '^https://github.com/dkojo/cargolens/.github/workflows/ci.yml@' \
+  --certificate-oidc-issuer https://token.actions.githubusercontent.com
+```
+
+**Locked dependencies.** CI and the image install Python packages only from hash-locked files, as wheels
+(`pip install --require-hashes --only-binary :all:`), and npm runs with `--ignore-scripts`: a tampered or
+substituted package fails the install, and no package code runs at install time. SonarQube Cloud checks
+this too (rules S8541, S8544, S6505). After changing `requirements-api.txt` or `requirements-ci.in`,
+regenerate the locks for the Linux image (delete the old lock first, or uv keeps its old versions):
+
+```bash
+pip install uv
+uv pip compile requirements-api.txt -o requirements-api.lock --generate-hashes \
+  --python-version 3.13 --python-platform x86_64-manylinux_2_28 --no-header
+uv pip compile requirements-ci.in -o requirements-ci.lock --generate-hashes \
+  --python-version 3.13 --python-platform x86_64-manylinux_2_28 --no-header --emit-index-url \
+  --index-url https://pypi.org/simple --extra-index-url https://download.pytorch.org/whl/cpu \
+  --index-strategy unsafe-best-match
 ```
 
 The live EC2 demo still deploys from ECR with `infra/redeploy.sh`; later Phase 6 steps move CargoLens onto

@@ -5,7 +5,8 @@
 FROM node:22-alpine AS web
 WORKDIR /web
 COPY web/package.json web/package-lock.json ./
-RUN npm ci --no-audit --no-fund
+# Lockfile install with dependency install scripts disabled (none of the packages needs one).
+RUN npm ci --ignore-scripts --no-audit --no-fund
 COPY web/ ./
 RUN npm run build
 
@@ -18,10 +19,11 @@ RUN apt-get update && apt-get upgrade -y --no-install-recommends && rm -rf /var/
  && useradd --system --uid 10001 --create-home --home-dir /home/cargolens cargolens \
  && mkdir -p /srv/app && chown cargolens /srv/app
 WORKDIR /app
-COPY requirements-api.txt .
+COPY requirements-api.lock .
 # pip is only needed at build time: removing it also removes the copies of urllib3, msgpack and
 # setuptools it bundles, which image scanners otherwise report.
-RUN pip install -r requirements-api.txt \
+# Hash-locked wheels only: every file is verified against requirements-api.lock and no build scripts run.
+RUN pip install --require-hashes --only-binary :all: -r requirements-api.lock \
  && pip uninstall -y pip setuptools wheel
 # Only the modules the serving tier needs.
 COPY cargolens/__init__.py cargolens/catalog.py cargolens/
