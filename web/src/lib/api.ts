@@ -86,6 +86,18 @@ export interface Stats {
   }
 }
 
+export interface AuditDetail {
+  risk_model?: string; risk_score?: number; band?: Band
+  // gate verdicts only
+  sha256?: string; simulated?: boolean; n?: number; checks?: Record<string, boolean>
+  auc?: number; baseline_auc?: number; detection_at_20pct?: number; baseline_detection_at_20pct?: number
+  top25_overlap?: number; high_share?: number
+}
+export interface AuditRow {
+  id: number; at: string; user: string; role: string; shipment_id: string; action: string; note: string
+  detail: AuditDetail; hash: string; prev_hash: string
+}
+
 export class ApiError extends Error {
   status: number
   constructor(status: number, message: string) { super(message); this.status = status }
@@ -122,7 +134,7 @@ export const api = {
     request<{ status: Status; outcome: Outcome | null; history: HistoryEntry[] }>(
       `/shipments/${encodeURIComponent(id)}/decision`, { method: 'POST', body: JSON.stringify({ action, note, risk_model: riskModel }) }),
   stats: () => request<Stats>('/stats'),
-  audit: () => request<{ id: number; at: string; user: string; role: string; shipment_id: string; action: string; note: string; hash: string; prev_hash: string }[]>('/audit'),
+  audit: (modelsOnly: boolean) => request<AuditRow[]>(`/audit${modelsOnly ? '?models=true' : ''}`),
   verify: () => request<{ valid: boolean; entries_checked: number; broken_at_id?: number; head?: string }>('/audit/verify'),
   layer: (id: string, layer: 'scan' | 'goods' | 'heat') => `/api/shipments/${encodeURIComponent(id)}/layers/${layer}`,
 }

@@ -260,5 +260,5 @@ Not tested on EKS: a canary with no traffic, and a decision taken during a canar
 | Issue | What happened | Action |
 |---|---|---|
 | Settings-only commits rebuild the image | Every push to `main` builds a new image, whose digest commit would restart a canary halfway. The five canary commits used `[skip ci]` | CI ignores pushes that change only `values-prod.yaml`; pull requests still run every check |
-| Audit page | Shows that a model was approved or rejected, but not which one (the entry's payload holds it) | Open |
+| Audit page | Showed that a model was approved or rejected, but not which one (the entry's payload holds it) | Fixed 29 Nov 2026, after the session: names the model, the file and the figures behind the verdict, with a filter for verdicts; decisions show the model and score. The payload is part of the hash, so this works for old entries too. Tested locally with the real r2 and r3 releases, not on EKS |
 | Argo CD | `platform` showed OutOfSync on the `kyverno` Application, which was itself Synced and Healthy. Cause not found | Open |

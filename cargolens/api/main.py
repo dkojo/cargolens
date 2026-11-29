@@ -401,11 +401,22 @@ def meta(user: dict = Depends(require(*ALL_ROLES))) -> dict:
     }
 
 
+# What the audit page may show of an entry's hashed payload. An allow-list: sign-in entries hold IP addresses, and
+# decision entries hold the simulated outcome.
+AUDIT_DETAIL = ("risk_model", "risk_score", "band", "sha256", "simulated", "n", "checks", "auc", "baseline_auc",
+                "detection_at_20pct", "baseline_detection_at_20pct", "top25_overlap", "high_share")
+
+
 @app.get("/api/audit")
-def audit_log(limit: int = Query(200, ge=1, le=1000), user: dict = Depends(require("auditor", "supervisor")), db: Session = Depends(get_db)) -> list[dict]:
-    rows = db.scalars(select(AuditEntry).order_by(AuditEntry.id.desc()).limit(limit)).all()
+def audit_log(limit: int = Query(200, ge=1, le=1000), models: bool = False,
+              user: dict = Depends(require("auditor", "supervisor")), db: Session = Depends(get_db)) -> list[dict]:
+    """Newest entries first. `models`: only the gate's verdicts, which officer activity soon pushes off the page."""
+    q = select(AuditEntry).order_by(AuditEntry.id.desc()).limit(limit)
+    if models:
+        q = q.where(AuditEntry.shipment_id == "(model)")
     return [{"id": e.id, "at": e.ts, "user": e.username, "role": e.role, "shipment_id": e.shipment_id,
-             "action": e.action, "note": e.note, "hash": e.hash, "prev_hash": e.prev_hash} for e in rows]
+             "action": e.action, "note": e.note, "detail": {k: e.payload[k] for k in AUDIT_DETAIL if k in e.payload},
+             "hash": e.hash, "prev_hash": e.prev_hash} for e in db.scalars(q)]
 
 
 @app.get("/api/audit/verify")
