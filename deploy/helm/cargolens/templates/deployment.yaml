@@ -23,10 +23,21 @@ spec:
       securityContext: {{- include "cargolens.podSecurity" . | nindent 8 }}
       affinity: {{- include "cargolens.karpenterOnly" . | nindent 8 }}
       topologySpreadConstraints:
+        # Never both pods on one node. minDomains makes the rule hold when only one node exists (the second pod
+        # then waits for Karpenter to add one). matchLabelKeys counts each revision's pods separately, so a
+        # rolling update doesn't need a third node.
+        - maxSkew: 1
+          minDomains: 2
+          topologyKey: kubernetes.io/hostname
+          whenUnsatisfiable: DoNotSchedule
+          labelSelector: { matchLabels: { app: cargolens } }
+          matchLabelKeys: [pod-template-hash]
+        # Different zones when possible
         - maxSkew: 1
           topologyKey: topology.kubernetes.io/zone
           whenUnsatisfiable: ScheduleAnyway
           labelSelector: { matchLabels: { app: cargolens } }
+          matchLabelKeys: [pod-template-hash]
       initContainers:
         # Each pod serves the scan images from its own disk: fetch the pinned bundle, copy only the images
         - name: scans

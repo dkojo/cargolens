@@ -159,7 +159,7 @@ local tfvars).
 
 **Pod security.** Pod Security `restricted` on the namespace: non-root (UID 10001), no privilege escalation, all
 capabilities dropped, seccomp `RuntimeDefault`, read-only root filesystem (scan images and `/tmp` on size-limited
-`emptyDir` volumes), no Kubernetes API token mounted. Pods run only on Karpenter nodes, spread across zones,
+`emptyDir` volumes), no Kubernetes API token mounted. Pods run only on Karpenter nodes, never two on one node, in different zones when possible,
 with a PodDisruptionBudget.
 
 **Checked before the first session** (Kyverno CLI against the rendered chart): the chart's pods pass all three
@@ -181,8 +181,8 @@ signature check.
 | Issue | What happened | Action |
 |---|---|---|
 | CPU architecture | Karpenter chose an arm64 node; CI builds amd64 only, so the load Job could not pull the image. The Kyverno CLI checks before the session could not catch this. | Fixed during the session: the chart requires amd64 nodes (PR #3) |
-| Stuck sync | Argo CD kept waiting on the failed load Job at the old revision, so the fix was not picked up until that sync was terminated by hand | Open |
-| Argo CD bootstrap | `session-up.sh` stopped because the local Helm repository cache was missing; its last steps were run by hand | Open (dkmwebapp) |
-| Load balancer webhook | A re-sync regenerated the AWS Load Balancer Controller's self-signed certificate and left the webhook with the old CA. Service creation failed, which delayed Kyverno and several other apps. Re-synced and restarted by hand. | Open (dkmwebapp) |
-| Admission gap at start-up | The first load Job pod was created at 20:52, before Kyverno's policies existed (21:07). It never ran (image pull failure), and every pod now serving was created after the policies, but nothing makes CargoLens wait for them. | Open |
-| Zone spread | Both API pods ran on the same node: the zone spread is a preference (`ScheduleAnyway`), not a guarantee, so one node failure would stop the service | Open |
+| Stuck sync | Argo CD kept waiting on the failed load Job at the old revision, so the fix was not picked up until that sync was terminated by hand | Job deadline 300 s, and retries use the newest commit (dkmwebapp). Local kind test (deadline shortened to 45 s): fixed on the first retry; the old settings were still retrying the broken commit after six minutes. Not yet run on EKS |
+| Argo CD bootstrap | `session-up.sh` stopped because the local Helm repository cache was missing; its last steps were run by hand | Helm `--repo` with its own empty configuration (dkmwebapp). A first fix with `--repo` alone failed the test. Rendering tested with an empty cache; not yet run in a session |
+| Load balancer webhook | A re-sync regenerated the AWS Load Balancer Controller's self-signed certificate and left the webhook with the old CA. Service creation failed, which delayed Kyverno and several other apps. Re-synced and restarted by hand. | Argo CD keeps the first certificate; the unused Service webhook is off (dkmwebapp). Local kind test: unchanged through refreshes and a forced sync, where the old manifest regenerated it. The mismatch itself was not reproduced. Not yet run on EKS |
+| Admission gap at start-up | The first load Job pod was created at 20:52, before Kyverno's policies existed (21:07). It never ran (image pull failure), and every pod now serving was created after the policies, but nothing makes CargoLens wait for them. | A native admission policy denies `cargolens` pods until Kyverno's image policies are ready (dkmwebapp). Local kind test: 0 of 203 unsigned attempts admitted as the policies became ready (control without the gate: admitted). Not yet run on EKS |
+| Zone spread | Both API pods ran on the same node: the zone spread is a preference (`ScheduleAnyway`), not a guarantee, so one node failure would stop the service | Hard spread across nodes. Local kind test: different nodes, rollouts with only two nodes work, the second pod waits if there is one node. Not yet run with Karpenter |

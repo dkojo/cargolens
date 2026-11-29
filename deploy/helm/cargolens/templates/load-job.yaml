@@ -10,7 +10,7 @@ metadata:
     argocd.argoproj.io/sync-wave: "0"
 spec:
   backoffLimit: 3
-  activeDeadlineSeconds: 600
+  activeDeadlineSeconds: 300    # a load that can't start fails this sync attempt; Argo CD retries on the newest commit
   template:
     metadata:
       labels: { app: cargolens-load }
