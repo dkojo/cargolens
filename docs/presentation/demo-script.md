@@ -107,7 +107,7 @@ hand tools, plus an undervaluation flag):
 
 - **False alarm:** **CL-003924** is an honest household move with about 7 electronics cartons, flagged because
   the importer has claimed relief 5 times. "That's why the officer decides. The flag says *look*, not *guilty*."
-- **Miss:** **CL-003977** has a dense object concealed in personal effects, yet it ranks **428 of 600**: the
+- **Miss:** **CL-003977** has a dense object concealed in personal effects, yet it ranks **421 of 600**: the
   scan model didn't see it. "Small, low-contrast concealment is the hardest case. On the harder stress-test
   data, concealment detection falls to about 60%."
 
