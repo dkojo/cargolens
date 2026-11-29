@@ -21,13 +21,67 @@ Technological Integration and Economic Impact."*
 | 3 | Backend API + officer web app (designed UI) | ✅ built (see below) |
 | 4 | Security hardening + private AWS deployment | ✅ deployed to AWS (private) ([docs/deployment.md](docs/deployment.md), [docs/security.md](docs/security.md)) |
 | 5 | Evaluation + cost-effectiveness model for the dissertation | ✅ done ([docs/evaluation.md](docs/evaluation.md)) |
-| 6 | Secure delivery on the dkmwebapp platform | 🔄 step 2 of 4: ✅ CI pipeline with Gitleaks, Trivy, SBOM (Syft) and keyless Cosign signing ([.github/workflows/ci.yml](.github/workflows/ci.yml)); 🔄 GitOps deployment on the dkmwebapp EKS platform with Argo CD and a Kyverno signature check ([deploy/helm](deploy/helm), [docs/deployment.md](docs/deployment.md)) |
+| 6 | Secure delivery on the [dkmwebapp platform](https://github.com/dkojo/dkmwebapp) | ✅ done: signed images, GitOps on EKS and canary releases of risk models (see [below](#secure-delivery-on-eks)) |
 
 Dissertation support: [chapter plan](docs/dissertation/chapter-plan.md), [annotated references](docs/dissertation/references.md), [demo script](docs/presentation/demo-script.md).
 
 See [docs/PLAN.md](docs/PLAN.md) for the full plan and timeline, [docs/DECISIONS.md](docs/DECISIONS.md)
 for the reasoning behind each choice, and [docs/data-generation.md](docs/data-generation.md)
 for how the synthetic data is made.
+
+## Secure delivery on EKS
+
+The EC2 demo is the always-on deployment. The same app also runs as a second tenant on
+**[dkmwebapp](https://github.com/dkojo/dkmwebapp)**, an EKS GitOps platform that is created from Terraform and Git
+for a work session and destroyed afterwards.
+
+```mermaid
+flowchart LR
+  dev[git push to main] --> ci[GitHub Actions<br/>tests · Gitleaks · Trivy<br/>SBOM · Cosign]
+  ci -->|signed image| ghcr[(GHCR)]
+  ci -->|new digest| git[deploy/helm in Git]
+  gpu[GPU workstation<br/>offline scoring] -->|risk release,<br/>SHA-256 pinned| s3[(private S3)]
+  person[Reviewed commit:<br/>risk model version] --> git
+  git --> argo[Argo CD]
+  argo --> kyv{Kyverno<br/>signature check}
+  ghcr -.-> kyv
+  kyv --> gate{Model gate<br/>vs baseline}
+  s3 -.-> gate
+  gate --> canary[Argo Rollouts<br/>25 → 50 → 100%]
+  prom[Prometheus] -. health .-> canary
+  users[Officers] --> waf[AWS WAF<br/>approved IPs] --> alb[ALB + TLS] --> canary
+  canary --> rds[(RDS PostgreSQL)]
+```
+
+| Layer | What it adds |
+|---|---|
+| CI | Secret scan, image and IaC scans, SBOM, keyless Cosign signature ([ci.yml](.github/workflows/ci.yml)) |
+| GitOps | Argo CD deploys the digest committed in Git; Kyverno admits only images signed by this repository's CI on `main` |
+| Canaries | A new risk model must pass a gate against the baseline, then earns traffic step by step while Prometheus watches it |
+| Audit | The audit page names each model that was approved or rejected, the figures behind the verdict, and the model and score behind each decision |
+
+**Measured on EKS, 29 Nov 2026:**
+
+| Risk model | Result |
+|---|---|
+| r3, deliberately weak | Rejected by the gate 29 seconds after the push (AUC 0.740 against 0.985). No pod ever served it |
+| r2, good | 25%, 50%, then 100% of requests in about 11 minutes; 19 of 19 readings passed for success rate and for latency; no failed requests |
+| r4, broken on purpose after the gate | Aborted about 80 seconds after one of its scores was deleted; 10 requests failed (with an error, not a hidden shipment); then all traffic was back on r2 |
+| Admission | Signed image admitted; unsigned image from the same repository and a foreign image refused (server-side dry run) |
+
+These are operational checks on synthetic data, not dissertation results: those stay on the baseline model
+([docs/evaluation.md](docs/evaluation.md)). The audit page's model details were added after that session, so they have been tested
+locally and not on EKS. A canary with no traffic and a decision taken during a canary were also tested only locally.
+[docs/deployment.md](docs/deployment.md) has the full record, including what went wrong.
+
+| Piece | Where |
+|---|---|
+| Helm chart, production values, CI | this repository: [deploy/helm](deploy/helm), [.github/workflows](.github/workflows) |
+| Release gate and model releases | [cargolens/api/gate.py](cargolens/api/gate.py), [cargolens/risk/release.py](cargolens/risk/release.py) |
+| Argo CD application | [dkmwebapp gitops/apps](https://github.com/dkojo/dkmwebapp/blob/remodelled/gitops/apps/cargolens.yaml) |
+| Signature policies and start-up gate | [dkmwebapp kyverno-policies](https://github.com/dkojo/dkmwebapp/tree/remodelled/gitops/platform-config/kyverno-policies), [bootstrap](https://github.com/dkojo/dkmwebapp/blob/remodelled/gitops/bootstrap/cargolens-admission-gate.yaml) |
+| Database, secret, IAM role, WAF | [dkmwebapp infra/platform](https://github.com/dkojo/dkmwebapp/blob/remodelled/infra/platform/cargolens.tf) |
+| Why each choice | [docs/DECISIONS.md](docs/DECISIONS.md), D-028 to D-030 |
 
 ## Quick start
 
@@ -109,7 +163,14 @@ cargolens/
     context.py          fictional countries, routes, traders and hidden risk structure
     generate.py         dataset generator (CLI)
     preview.py          contact sheet for human review
-tests/                  generator tests
-docs/                   plan, decision log, data documentation
+  vision/, analysis/    scan model, weight check, declaration parser, mismatch engine
+  risk/                 risk ranker, explanations, versioned risk releases
+  evaluation/           detection and cost-effectiveness evaluation
+  api/                  web API, audit trail, release gate, data loader
+web/                    officer web app (React + TypeScript)
+deploy/                 Docker Compose (EC2) and Helm chart (EKS)
+infra/                  Terraform for the EC2 demo, publishing scripts
+tests/                  Python tests
+docs/                   plan, decision log, models, security, evaluation, deployment record
 data/                   generated data (git-ignored)
 ```

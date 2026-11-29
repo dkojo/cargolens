@@ -140,6 +140,26 @@ def test_gate_rejects_a_worse_model(env, monkeypatch):
         pass
 
 
+def test_audit_page_names_the_model_and_why_it_was_rejected(env, monkeypatch):
+    from cargolens.api import gate
+    load(env, good=False)
+    load(env, version="r3")
+    gate.run(env, "r2")
+    gate.run(env, "r3")
+    with serve(monkeypatch, "r3") as c:
+        sign_in(c)
+        assert c.post("/api/shipments/CL-T0/decision", json={"action": "inspect", "note": "n", "risk_model": "r3"}).status_code == 200
+        sign_in(c, "auditor")
+        everything = c.get("/api/audit").json()
+        verdicts = c.get("/api/audit?models=true").json()
+    assert [(e["action"], e["detail"]["risk_model"]) for e in verdicts] == [("model_approved", "r3"), ("model_rejected", "r2")]
+    rejected = verdicts[1]["detail"]
+    assert not rejected["checks"]["auc"] and rejected["auc"] < rejected["baseline_auc"] and len(rejected["sha256"]) == 64
+    decision = next(e for e in everything if e["action"] == "inspect")
+    assert decision["detail"] == {"risk_model": "r3", "risk_score": 91, "band": "high"}      # not the simulated outcome
+    assert all(e["detail"] == {} for e in everything if e["action"] == "login")              # not the IP address
+
+
 def test_gate_command_fails_for_a_rejected_or_missing_model(env):
     from cargolens.api import gate
     gate.main([])                                     # the baseline needs no gate
