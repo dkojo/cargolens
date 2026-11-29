@@ -135,7 +135,7 @@ git push main -> CI: test, scan, build, sign (Cosign keyless) -> ghcr.io/dkojo/c
 Argo CD (dkmwebapp gitops/apps/cargolens.yaml) syncs deploy/helm/cargolens with values-prod.yaml:
   wave -1  ExternalSecret      dkm/cargolens from Secrets Manager: database URL, signing key, bundle URI, passwords
   wave  0  Job cargolens-load  fetch the bundle archive from private S3, verify its SHA-256, load PostgreSQL if empty
-  wave  1  Deployment (2 pods) init container fetches and verifies the same archive, copies the scan images
+  wave  1  Rollout (2 pods)    init container fetches and verifies the same archive, copies the scan images
 Kyverno admits a pod only if every image is ghcr.io/dkojo/cargolens@sha256:... AND signed by ci.yml on main
 ALB (own group) + AWS WAF: approved IPs only, AWS managed rules, rate limit -> https://cargolens.<domain>
 ```
@@ -168,6 +168,61 @@ and a pod without limits are rejected; and the CI-built but unsigned platform ma
 index (same repository, digest `sha256:bcbd2886...`) passes the registry allow-list but is **denied** by the
 signature check.
 
+## Canaries for new risk models (Phase 6, step 3)
+
+Scores come from offline inference (D-021) and live in one shared database, so a new risk model is **data**. Loading
+it over the old scores would change every officer's queue at once, with nothing to roll back to. Releases are
+therefore versioned and only ever added:
+
+```text
+GPU workstation   python -m cargolens.risk.release --version r2    trained and chosen on validation data
+                  infra/publish-release.sh <file>                  private S3, named by its SHA-256
+Git               values-prod.yaml: riskModel {version, sha256}    a reviewed commit starts the canary
+Argo CD           wave 0  load Job    checks the SHA-256, adds r2's scores beside the existing ones
+                  wave 1  Rollout     1. gate Job (before any r2 pod exists): r2 against the BASELINE
+                                      2. 25% of requests for 5 min, 50% for 5 min, then 100%
+                                         with the canary pods' error rate and p95 latency from Prometheus
+```
+
+| Control | Behaviour |
+|---|---|
+| Release file | pinned by SHA-256 in Git; must score every shipment exactly once, each with an explanation, or it is refused whole |
+| Gate (`cargolens/api/gate.py`) | rejects if AUC drops by more than 0.01, detection at a 20% budget by more than 0.02, fewer than 70% of the baseline's top quarter stay there, or no/over 30% of shipments are "high" |
+| Pods | refuse to start with a model that is not loaded, incomplete or not approved |
+| Missing scores | an error (503), never a shorter queue |
+| Live health | two bad readings (success below 95%, or p95 above 2.5 s) end the canary; no traffic is inconclusive and pauses it for a person |
+| Rollback | the previous pods and their scores were never changed; traffic returns to them |
+| Accountability | every page shows its model; a decision records the model and score the officer saw; gate verdicts are in the audit chain |
+
+**After a rejected canary, revert the commit.** Argo CD then shows the app healthy again. If a rejected version is
+left in Git, the next platform session starts from an empty database, where a Rollout has no stable version and skips
+its steps. The load Job runs the gate itself in that case, so the sync fails and the model is still not served.
+
+**What this does not do.** The load balancer splits *requests*, so during a canary an officer's pages can come from
+either model; the page says which. Load balancer stickiness would hide that, but it takes precedence over the weights
+([AWS re:Post](https://repost.aws/knowledge-center/elb-alb-stickiness)), so a rollback would not reach an officer
+already "stuck" to the rejected version. The gate uses synthetic ground truth; a real one would have only past
+inspection results, which are delayed and biased towards what was inspected. The served shipments are the test split,
+so gate figures are operational checks and not dissertation results, which stay on the baseline (`evaluation.md`).
+
+**Local test, 29 Nov 2026** (kind, Kubernetes 1.37, the platform's Argo Rollouts 2.43.12 and kube-prometheus-stack
+93.2.2 charts, PostgreSQL 17, simulated officer traffic at about 4 requests per second, 3-minute steps). Candidates:
+r2, all features with new settings chosen on validation; r3, trader and route features only (deliberately weak); r4,
+the same model as r2 under another name.
+
+| Case | Result |
+|---|---|
+| r3 (weak) | Gate rejected it in seconds: AUC 0.740 against 0.985, detection at 20% 45% against 87%. No r3 pod was created; every response stayed on the baseline. Reverting made the app healthy again |
+| r2 (good) | Gate passed (AUC 0.986 against 0.985, 99% overlap). About a third, then half of the responses came from r2, then all. 11 of 11 health readings passed, no failed requests |
+| r4 (passes the gate, then breaks) | One of its score rows was deleted mid-canary. The app answered 503 instead of hiding the shipment; the canary was aborted 69 s later and, once its pod was removed, every response came from r2 again. 47 requests failed, all with 503 |
+| No traffic | Inconclusive after five empty readings: the rollout paused for a person instead of passing |
+| Fresh database, r3 left in Git | Load Job ran the gate and failed the sync; pods created anyway refused to start |
+| Fresh database, r2 in Git | Gate passed in the load Job; both pods served r2 |
+| Wrong checksum | Load Job refused the file; sync stopped |
+| Audit | Chain valid over 870 entries, with the gate's verdicts in it |
+
+Not tested locally: the real load balancer's weights (kind split traffic by pod count), Kyverno on the gate Job, S3 and
+Karpenter. Those need an EKS session.
 ## Deployment record
 
 | Date | Event |

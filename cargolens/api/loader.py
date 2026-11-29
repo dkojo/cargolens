@@ -21,6 +21,7 @@ import argparse
 import hashlib
 import json
 import os
+import re
 import secrets
 import shutil
 import tarfile
@@ -31,6 +32,8 @@ from sqlalchemy import delete, func, select, text
 
 from . import db as dbm
 from .config import get_settings
+from .gate import run as run_gate
+from .risk_release import ReleaseError, is_unused, load_release
 from .security import hash_password
 
 DEMO_USERS = [
@@ -91,6 +94,50 @@ def fetch(source: str, expected_sha256: str | None, workdir: Path) -> Path:
     return out if (out / "manifest.json").exists() else out / "bundle"
 
 
+def fetch_release(source: str, expected_sha256: str, workdir: Path) -> bytes:
+    """Return a risk release file (risk_release.py), checked against its SHA-256. It is stored beside the bundle
+    as risk-<first 16 hex digits>.json.gz, so a new model needs one pinned value in Git and no other setting."""
+    expected = expected_sha256.lower()
+    if not re.fullmatch(r"[0-9a-f]{64}", expected):
+        raise SystemExit("--release-sha256 must be a SHA-256.")
+    raw = b""
+    if source.startswith("s3://"):
+        import boto3
+        bucket, _, key = source[len("s3://"):].partition("/")
+        owner = os.environ.get("CARGOLENS_BUNDLE_BUCKET_OWNER") or boto3.client("sts").get_caller_identity()["Account"]
+        file = workdir / "release.json.gz"
+        boto3.client("s3").download_file(bucket, f"{key.rpartition('/')[0]}/risk-{expected[:16]}.json.gz", str(file),
+                                         ExtraArgs={"ExpectedBucketOwner": owner})
+        raw = file.read_bytes()
+    else:
+        # Local: found by content among the known releases, so no argument is ever used as a path
+        folder = Path(os.environ.get("CARGOLENS_BUNDLE_ROOT") or "data") / "releases"
+        for f in sorted(folder.glob("risk-*.json.gz")):
+            if _sha256_file(f) == expected:
+                raw = f.read_bytes()
+    if hashlib.sha256(raw).hexdigest() != expected:
+        raise SystemExit("Risk release checksum mismatch, or no such release. Refusing to load.")
+    return raw
+
+
+def add_release(raw: bytes, version: str, sha256: str) -> None:
+    """Add a release's scores to the database. Normally the canary's gate approves it; on a database nobody has
+    signed in to yet the Rollout has no stable version and skips its steps, so the gate runs here instead."""
+    db = dbm.session()
+    try:
+        added = load_release(db, raw, version, sha256.lower())
+        print(f"Risk release {version}: " + (f"{added} scores added" if added else "already loaded"))
+        if is_unused(db):
+            report = run_gate(db, version)
+            print(f"First load, gate: {json.dumps(report)}")
+            if not report["passed"]:
+                raise SystemExit(f"Risk release {version} was rejected by the gate.")
+    except ReleaseError as e:
+        raise SystemExit(f"Risk release refused: {e}") from None
+    finally:
+        db.close()
+
+
 def _demo_passwords() -> dict[str, str]:
     raw = os.environ.get("CARGOLENS_DEMO_PASSWORDS")
     return json.loads(raw) if raw else {}
@@ -125,7 +172,8 @@ def load(bundle: Path, reset: bool = False, credentials_out: Path | None = None,
         print("Database already loaded: keeping existing shipments, decisions and audit trail.")
         return {"shipments": 0, "new_users": 0}
     if reset:
-        for table in (dbm.AuditEntry, dbm.RevokedToken, dbm.GroundTruth, dbm.Shipment, dbm.User):
+        for table in (dbm.AuditEntry, dbm.RevokedToken, dbm.GroundTruth, dbm.ModelScore, dbm.RiskRelease, dbm.Shipment,
+                      dbm.User):
             db.execute(delete(table))
         if db.get_bind().dialect.name == "postgresql":
             # A fresh audit trail should start at entry #1, not continue the old numbering.
@@ -168,11 +216,15 @@ def main(argv=None):
     ap.add_argument("--reset", action="store_true")
     ap.add_argument("--if-empty", action="store_true", help="skip the database load if shipments already exist")
     ap.add_argument("--files-only", action="store_true", help="copy scan images only; don't touch the database")
+    ap.add_argument("--release-version", default="", help="risk release to add beside the baseline (risk_release.py)")
+    ap.add_argument("--release-sha256", default="", help="expected SHA-256 of that release file")
     ap.add_argument("--credentials-out", type=Path, default=None)
     a = ap.parse_args(argv)
     with tempfile.TemporaryDirectory() as tmp:
         bundle = fetch(a.bundle, a.sha256, Path(tmp))
         load(bundle, a.reset, a.credentials_out, a.if_empty, a.files_only)
+        if a.release_version and not a.files_only:
+            add_release(fetch_release(a.bundle, a.release_sha256, Path(tmp)), a.release_version, a.release_sha256)
 
 
 if __name__ == "__main__":

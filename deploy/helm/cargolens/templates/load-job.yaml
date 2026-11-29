@@ -1,5 +1,6 @@
 # Loads the shipments into PostgreSQL before the API pods start. --if-empty: a redeploy keeps officers'
-# decisions and the audit trail; only a fresh database (a new platform session) is loaded.
+# decisions and the audit trail; only a fresh database (a new platform session) is loaded. A new risk release is
+# added beside the existing scores, never over them.
 apiVersion: batch/v1
 kind: Job
 metadata:
@@ -27,6 +28,7 @@ spec:
           args:
             {{- include "cargolens.loadArgs" . | nindent 12 }}
             - --if-empty
+            {{- include "cargolens.releaseArgs" . | nindent 12 }}
           env: {{- include "cargolens.env" . | nindent 12 }}
           envFrom: {{- include "cargolens.envFrom" . | nindent 12 }}
           resources: {{- toYaml .Values.resources | nindent 12 }}

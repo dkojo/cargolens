@@ -1,0 +1,98 @@
+# Step 1 of a canary: the release gate (cargolens/api/gate.py), run from the same signed image.
+apiVersion: argoproj.io/v1alpha1
+kind: AnalysisTemplate
+metadata:
+  name: cargolens-model-gate
+  annotations:
+    argocd.argoproj.io/sync-options: SkipDryRunOnMissingResource=true
+spec:
+  args:
+    - name: risk-model
+    - name: image
+  metrics:
+    - name: model-gate
+      count: 1
+      failureLimit: 0
+      consecutiveErrorLimit: 0      # a gate that cannot run is not a pass
+      provider:
+        job:
+          spec:
+            backoffLimit: 0
+            activeDeadlineSeconds: 300
+            template:
+              metadata:
+                labels: { app: cargolens-gate }
+              spec:
+                serviceAccountName: cargolens
+                automountServiceAccountToken: false
+                restartPolicy: Never
+                securityContext: {{- include "cargolens.podSecurity" . | nindent 18 }}
+                affinity: {{- include "cargolens.karpenterOnly" . | nindent 18 }}
+                containers:
+                  - name: gate
+                    image: "{{ "{{" }}args.image{{ "}}" }}"
+                    command: [python, -m, cargolens.api.gate, --model, "{{ "{{" }}args.risk-model{{ "}}" }}"]
+                    env: {{- include "cargolens.env" . | nindent 22 }}
+                    envFrom: {{- include "cargolens.envFrom" . | nindent 22 }}
+                    resources: {{- toYaml .Values.resources | nindent 22 }}
+                    securityContext: {{- include "cargolens.containerSecurity" . | nindent 22 }}
+                    volumeMounts: {{- include "cargolens.volumeMounts" . | nindent 22 }}
+                volumes:
+                  - { name: app, emptyDir: {} }
+                  - { name: tmp, emptyDir: {} }
+{{- if .Values.metrics.enabled }}
+---
+# Watches the canary's own pods while they take real traffic. No traffic is inconclusive, not a pass: the rollout
+# then pauses for a person to decide (a canary nobody used has shown nothing).
+apiVersion: argoproj.io/v1alpha1
+kind: AnalysisTemplate
+metadata:
+  name: cargolens-canary-health
+  annotations:
+    argocd.argoproj.io/sync-options: SkipDryRunOnMissingResource=true
+spec:
+  args:
+    - name: canary-hash
+  metrics:
+    - name: success-rate
+      initialDelay: 60s
+      interval: 30s
+      failureLimit: 1               # a second bad reading ends the canary
+      inconclusiveLimit: 4
+      consecutiveErrorLimit: 4
+      successCondition: len(result) > 0 && !isNaN(result[0]) && result[0] >= 0.95
+      failureCondition: len(result) > 0 && !isNaN(result[0]) && result[0] < 0.95
+      provider:
+        prometheus:
+          address: {{ .Values.metrics.prometheus }}
+          query: |
+            sum(rate(cargolens_http_requests_total{rollouts_pod_template_hash="{{ "{{" }}args.canary-hash{{ "}}" }}", route!="/api/health", status!~"5.."}[2m]))
+            /
+            sum(rate(cargolens_http_requests_total{rollouts_pod_template_hash="{{ "{{" }}args.canary-hash{{ "}}" }}", route!="/api/health"}[2m]))
+    - name: p95-latency
+      initialDelay: 60s
+      interval: 30s
+      failureLimit: 1
+      inconclusiveLimit: 4
+      consecutiveErrorLimit: 4
+      successCondition: len(result) > 0 && !isNaN(result[0]) && result[0] <= 2.5
+      failureCondition: len(result) > 0 && !isNaN(result[0]) && result[0] > 2.5
+      provider:
+        prometheus:
+          address: {{ .Values.metrics.prometheus }}
+          query: |
+            histogram_quantile(0.95, sum by (le) (rate(cargolens_http_request_seconds_bucket{rollouts_pod_template_hash="{{ "{{" }}args.canary-hash{{ "}}" }}", route!="/api/health"}[2m])))
+---
+apiVersion: monitoring.coreos.com/v1
+kind: PodMonitor
+metadata:
+  name: cargolens
+  annotations:
+    argocd.argoproj.io/sync-options: SkipDryRunOnMissingResource=true
+spec:
+  selector:
+    matchLabels: { app: cargolens }
+  podTargetLabels: [rollouts-pod-template-hash]     # tells canary pods from stable ones
+  podMetricsEndpoints:
+    - { port: metrics, interval: 15s }
+{{- end }}

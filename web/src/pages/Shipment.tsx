@@ -22,7 +22,7 @@ export default function ShipmentPage() {
   const [outcome, setOutcome] = useState<Outcome | null>(null)
 
   const decide = useMutation({
-    mutationFn: (action: 'clear' | 'inspect') => api.decide(id, action, note),
+    mutationFn: (action: 'clear' | 'inspect') => api.decide(id, action, note, q.data!.risk_model),
     onSuccess: (r) => {
       setOutcome(r.outcome)
       qc.invalidateQueries({ queryKey: ['shipment', id] })
@@ -145,7 +145,7 @@ export default function ShipmentPage() {
           </section>
 
           <section className="card">
-            <CardHeader icon={<Brain size={16} />} title="Risk score breakdown" subtitle={`Score ${s.risk_score}/100 · what pushed it up or down`} />
+            <CardHeader icon={<Brain size={16} />} title="Risk score breakdown" subtitle={`Score ${s.risk_score}/100 · what pushed it up or down · model ${s.risk_model}`} />
             <RiskFactors factors={s.risk.top_factors} probability={s.risk.probability} />
           </section>
 

@@ -247,3 +247,16 @@ session starts from a freshly loaded database. The EC2 deployment remains the al
 **Trade-offs:** Each pod downloads the 41 MB bundle at start (seconds; a shared volume would need EFS). The
 login throttle is per pod, so two replicas allow up to twice the failed attempts before throttling; the WAF
 rate limit still applies per IP.
+
+### D-030: Risk models are versioned releases, gated and rolled out as canaries (29 Nov 2026)
+**Decision:** A risk model release is a SHA-256-pinned file of scores, added beside the baseline in the shared
+database. Argo Rollouts first runs a gate Job that compares it with the fixed baseline, then sends it 25% and 50% of
+requests while Prometheus watches the canary pods. Pods refuse an unapproved or incomplete model. Decisions record
+the model and score the officer saw. There is no load balancer stickiness.
+**Why:** Loading new scores over the old ones would be an all-at-once change that no pod rollback can undo. A fixed
+baseline, not the live model, is the reference so that small losses cannot add up over releases. The gate runs before
+any pod because error rate and latency say nothing about ranking quality: a useless model answers just as quickly.
+Stickiness was rejected because it outranks the weights, which would defeat rollback.
+**Trade-offs:** During a canary one officer can see both models' scores (labelled on the page). The gate's thresholds
+are judgements, fixed before any candidate was scored. Simulated ground truth makes the gate stronger than a real
+one could be.

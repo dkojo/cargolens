@@ -1,12 +1,14 @@
+{{- range $suffix := list "" "-stable" "-canary" }}
 apiVersion: v1
 kind: Service
 metadata:
-  name: cargolens
+  name: cargolens{{ $suffix }}      # Argo Rollouts points -stable and -canary at the right pods
 spec:
   selector: { app: cargolens }
   ports:
     - { name: http, port: 80, targetPort: http }
 ---
+{{- end }}
 apiVersion: policy/v1
 kind: PodDisruptionBudget
 metadata:

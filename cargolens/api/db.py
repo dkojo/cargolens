@@ -8,7 +8,7 @@ from __future__ import annotations
 
 from datetime import datetime, timezone
 
-from sqlalchemy import JSON, DateTime, Float, ForeignKey, Integer, String, Text, create_engine
+from sqlalchemy import JSON, Boolean, DateTime, Float, ForeignKey, Integer, String, Text, create_engine
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, sessionmaker
 
 from .config import get_settings
@@ -52,6 +52,27 @@ class GroundTruth(Base):
     __tablename__ = "ground_truth"
     shipment_id: Mapped[str] = mapped_column(ForeignKey("shipments.id"), primary_key=True)
     data: Mapped[dict] = mapped_column(JSON)
+
+
+class RiskRelease(Base):
+    """A risk model version loaded beside the baseline (risk_release.py). API pods serve it only once approved."""
+    __tablename__ = "risk_releases"
+    version: Mapped[str] = mapped_column(String(32), primary_key=True)
+    sha256: Mapped[str] = mapped_column(String(64))          # of the release file the scores came from
+    card: Mapped[dict] = mapped_column(JSON, default=dict)   # how it was trained and chosen
+    approved: Mapped[bool] = mapped_column(Boolean, default=False)
+    gate: Mapped[dict] = mapped_column(JSON, default=dict)   # the last gate report (gate.py)
+
+
+class ModelScore(Base):
+    """One shipment's score under one risk release. The baseline's scores stay in the shipments table."""
+    __tablename__ = "model_scores"
+    version: Mapped[str] = mapped_column(ForeignKey("risk_releases.version"), primary_key=True)
+    shipment_id: Mapped[str] = mapped_column(ForeignKey("shipments.id"), primary_key=True)
+    risk_score: Mapped[int] = mapped_column(Integer)
+    risk_probability: Mapped[float] = mapped_column(Float)
+    band: Mapped[str] = mapped_column(String(8))
+    risk: Mapped[dict] = mapped_column(JSON)
 
 
 class RevokedToken(Base):

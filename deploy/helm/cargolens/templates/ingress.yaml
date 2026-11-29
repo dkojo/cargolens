@@ -26,4 +26,4 @@ spec:
             backend:
               service:
                 name: cargolens
-                port: { name: http }
+                port: { name: {{ if .Values.rollout.alb }}use-annotation{{ else }}http{{ end }} }   # weights set by Argo Rollouts

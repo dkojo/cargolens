@@ -28,7 +28,8 @@ RUN pip install --require-hashes --only-binary :all: -r requirements-api.lock \
 # Only the modules the serving tier needs.
 COPY cargolens/__init__.py cargolens/catalog.py cargolens/
 COPY cargolens/api/__init__.py cargolens/api/main.py cargolens/api/db.py cargolens/api/config.py \
-     cargolens/api/security.py cargolens/api/audit.py cargolens/api/ratelimit.py cargolens/api/loader.py cargolens/api/
+     cargolens/api/security.py cargolens/api/audit.py cargolens/api/ratelimit.py cargolens/api/loader.py \
+     cargolens/api/risk_release.py cargolens/api/gate.py cargolens/api/metrics.py cargolens/api/
 COPY --from=web /web/dist web/dist
 USER cargolens
 EXPOSE 8000
