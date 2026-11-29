@@ -8,6 +8,7 @@
 - { name: CARGOLENS_SIMULATION, value: "1" }
 - { name: CARGOLENS_APP_DIR, value: /srv/app }
 - { name: AWS_REGION, value: {{ .Values.awsRegion | quote }} }
+- { name: CARGOLENS_RISK_MODEL, value: {{ .Values.riskModel.version | quote }} }
 {{- end }}
 
 {{- /* CARGOLENS_DATABASE_URL, CARGOLENS_SECRET, CARGOLENS_BUNDLE_URI, CARGOLENS_BUNDLE_BUCKET_OWNER, CARGOLENS_DEMO_PASSWORDS */ -}}
@@ -22,6 +23,16 @@
 - $(CARGOLENS_BUNDLE_URI)
 - --sha256
 - {{ required "bundle.sha256 pins the data bundle" .Values.bundle.sha256 | quote }}
+{{- end }}
+
+{{- /* Add the pinned risk release (if any) beside the baseline scores */ -}}
+{{- define "cargolens.releaseArgs" -}}
+{{- if .Values.riskModel.version }}
+- --release-version
+- {{ .Values.riskModel.version | quote }}
+- --release-sha256
+- {{ required "riskModel.sha256 pins the risk release" .Values.riskModel.sha256 | quote }}
+{{- end }}
 {{- end }}
 
 {{- define "cargolens.containerSecurity" -}}

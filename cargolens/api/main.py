@@ -17,6 +17,7 @@ from __future__ import annotations
 
 import json
 import re
+import time
 from collections import Counter
 from contextlib import asynccontextmanager
 from datetime import datetime, timezone
@@ -31,15 +32,25 @@ from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
 
 from ..catalog import CATEGORIES
-from . import audit
+from . import audit, metrics
 from .config import get_settings
-from .db import AuditEntry, GroundTruth, RevokedToken, Shipment, User, create_all, get_db
+from .db import AuditEntry, GroundTruth, ModelScore, RevokedToken, Shipment, User, create_all, get_db, session
 from .ratelimit import limiter
+from .risk_release import BASELINE, not_servable
 from .security import COOKIE, csrf, current_user, make_token, require, verify_or_dummy
 
 @asynccontextmanager
 async def lifespan(_app: FastAPI):
     create_all()
+    s = get_settings()
+    db = session()
+    try:
+        why = not_servable(db, s.risk_model)
+    finally:
+        db.close()
+    if why:     # the pod never becomes ready, so the canary stops here instead of showing officers these scores
+        raise RuntimeError(f"Risk model {s.risk_model} {why}. Refusing to start.")
+    metrics.start(s.metrics_port, _model())
     yield
 
 
@@ -59,6 +70,18 @@ SID = re.compile(r"^[A-Z]{2}-[0-9A-Z]{1,12}$")
 # 'unsafe-inline' for styles is needed for React style attributes (no inline SCRIPT is allowed).
 CSP = ("default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; "
        "font-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'")
+
+
+@app.middleware("http")
+async def measure(request, call_next):
+    start, status = time.perf_counter(), 500
+    try:
+        resp = await call_next(request)
+        status = resp.status_code
+        return resp
+    finally:
+        route = getattr(request.scope.get("route"), "path", "unmatched")
+        metrics.observe(route, request.method, status, time.perf_counter() - start)
 
 
 @app.middleware("http")
@@ -135,13 +158,39 @@ def me(user: dict = Depends(current_user)) -> dict:
     return {k: user[k] for k in ("username", "role", "name")}
 
 
+# ---------------------------------------------------------------------------- risk model in use
+def _model() -> str:
+    return get_settings().risk_model or BASELINE
+
+
+def _score_source(db: Session):
+    """The table this pod reads scores from. An incomplete release is an error: an inner join would silently drop
+    shipments from the queue, and officers would never know they were missing."""
+    version = get_settings().risk_model
+    if not version:
+        return Shipment
+    why = not_servable(db, version)
+    if why:
+        raise HTTPException(503, f"Risk model {version} {why}")
+    return ModelScore
+
+
+def _scored():
+    """Shipments with the score of the model this pod serves: (shipment, score) pairs."""
+    version = get_settings().risk_model
+    if not version:
+        return select(Shipment, Shipment)
+    return select(Shipment, ModelScore).join(
+        ModelScore, (ModelScore.shipment_id == Shipment.id) & (ModelScore.version == version))
+
+
 # ---------------------------------------------------------------------------- queue
-def _row(s: Shipment) -> dict:
+def _row(s: Shipment, sc: Shipment | ModelScore) -> dict:
     a, rec = s.analysis, s.record
     w = a["weight"]["evidence"]
     return {
         "id": s.id, "arrival_date": s.arrival_date, "container_id": s.container_id, "origin": s.origin,
-        "regime": s.regime, "declared": s.declared_summary, "risk_score": s.risk_score, "band": s.band,
+        "regime": s.regime, "declared": s.declared_summary, "risk_score": sc.risk_score, "band": sc.band,
         "status": s.status, "flags": s.top_flags,
         "n_flags": sum(1 for f in a["flags"] if f["severity"] != "info"),
         "weight_diff_pct": w["difference_pct"], "declared_kg": w["declared_kg"],
@@ -155,9 +204,10 @@ def queue(band: str | None = None, status: str | None = None, q: str | None = No
           regime: str | None = None, sort: Literal["risk", "arrival"] = "risk",
           limit: int = Query(1000, ge=1, le=2000), offset: int = Query(0, ge=0),
           user: dict = Depends(require(*ALL_ROLES)), db: Session = Depends(get_db)) -> dict:
-    stmt = select(Shipment)
+    src = _score_source(db)
+    stmt = _scored()
     if band:
-        stmt = stmt.where(Shipment.band.in_(band.split(",")))
+        stmt = stmt.where(src.band.in_(band.split(",")))
     if status:
         stmt = stmt.where(Shipment.status.in_(status.split(",")))
     if regime:
@@ -166,11 +216,11 @@ def queue(band: str | None = None, status: str | None = None, q: str | None = No
         like = f"%{q.strip()[:64]}%"
         stmt = stmt.where(or_(Shipment.id.ilike(like), Shipment.container_id.ilike(like),
                               Shipment.declared_summary.ilike(like), Shipment.origin.ilike(like)))
-    total = db.scalar(select(func.count()).select_from(stmt.subquery()))
+    total = db.scalar(stmt.with_only_columns(func.count(Shipment.id)))
     # Order by the underlying probability: many shipments share a rounded score of 100.
-    order = (Shipment.risk_probability.desc(), Shipment.id) if sort == "risk" else (Shipment.arrival_date.desc(), Shipment.id)
-    rows = db.scalars(stmt.order_by(*order).offset(offset).limit(limit)).all()
-    return {"total": total, "items": [_row(s) for s in rows]}
+    order = (src.risk_probability.desc(), Shipment.id) if sort == "risk" else (Shipment.arrival_date.desc(), Shipment.id)
+    rows = db.execute(stmt.order_by(*order).offset(offset).limit(limit)).all()
+    return {"total": total, "risk_model": _model(), "items": [_row(s, sc) for s, sc in rows]}
 
 
 # ---------------------------------------------------------------------------- shipment detail
@@ -193,12 +243,17 @@ def _history(db: Session, sid: str) -> list[dict]:
 @app.get("/api/shipments/{sid}")
 def shipment(sid: str, user: dict = Depends(require(*ALL_ROLES)), db: Session = Depends(get_db)) -> dict:
     s = _get(db, sid)
+    src = _score_source(db)
+    sc = s if src is Shipment else db.get(ModelScore, (get_settings().risk_model, sid))
     # Viewing evidence is itself logged: who looked at what, and when, is part of accountability.
-    audit.append(db, user["username"], user["role"], sid, "viewed")
+    audit.append(db, user["username"], user["role"], sid, "viewed", "", {"risk_model": _model()})
     db.commit()
-    rank = db.scalar(select(func.count()).where(Shipment.risk_probability > s.risk_probability)) + 1
+    better = select(func.count()).select_from(src).where(src.risk_probability > sc.risk_probability)
+    if src is ModelScore:
+        better = better.where(ModelScore.version == get_settings().risk_model)
+    rank = db.scalar(better) + 1
     total = db.scalar(select(func.count()).select_from(Shipment))
-    return {**_row(s), "record": s.record, "analysis": s.analysis, "risk": s.risk,
+    return {**_row(s, sc), "record": s.record, "analysis": s.analysis, "risk": sc.risk, "risk_model": _model(),
             "rank": rank, "of": total, "history": _history(db, sid),
             "simulation": get_settings().simulation}
 
@@ -216,6 +271,18 @@ def layer(sid: str, layer: str, user: dict = Depends(require(*ALL_ROLES))):
 class DecisionBody(BaseModel):
     action: Literal["clear", "inspect"]
     note: str = Field(default="", max_length=2000)
+    # The model whose score the officer saw. During a canary another pod, serving another model, may handle the
+    # decision, so the page says which one it showed and the audit entry records exactly that.
+    risk_model: str | None = Field(default=None, max_length=32)
+
+
+def _seen_score(db: Session, s: Shipment, seen: str) -> Shipment | ModelScore:
+    if seen == BASELINE:
+        return s
+    sc = None if not_servable(db, seen) else db.get(ModelScore, (seen, s.id))
+    if sc is None:
+        raise HTTPException(409, "The risk model has changed. Reload the page and check the score again.")
+    return sc
 
 
 def _simulated_outcome(gt: dict) -> dict:
@@ -236,7 +303,9 @@ def decide(sid: str, body: DecisionBody, user: dict = Depends(require(*DECIDERS)
     s = _get(db, sid, lock=True)
     if s.status != "pending":
         raise HTTPException(409, f"Already decided ({s.status})")
-    payload: dict = {"risk_score": s.risk_score, "band": s.band}
+    seen = body.risk_model or _model()
+    sc = _seen_score(db, s, seen)
+    payload: dict = {"risk_score": sc.risk_score, "band": sc.band, "risk_model": seen}
     outcome = None
     if body.action == "clear":
         s.status = "cleared"
@@ -248,33 +317,37 @@ def decide(sid: str, body: DecisionBody, user: dict = Depends(require(*DECIDERS)
         payload["outcome"] = outcome
     audit.append(db, user["username"], user["role"], sid, body.action, body.note, payload)
     db.commit()
+    metrics.DECISIONS.labels(seen, body.action).inc()
     return {"status": s.status, "outcome": outcome, "history": _history(db, sid)}
 
 
 # ---------------------------------------------------------------------------- dashboard
 @app.get("/api/stats")
 def stats(user: dict = Depends(require("supervisor", "auditor")), db: Session = Depends(get_db)) -> dict:
-    rows = db.scalars(select(Shipment)).all()
+    _score_source(db)
+    pairs = db.execute(_scored()).all()
+    rows = [s for s, _ in pairs]
     n = len(rows)
-    bands = Counter(s.band for s in rows)
+    bands = Counter(sc.band for _, sc in pairs)
+    high = Counter(s.origin for s, sc in pairs if sc.band == "high")
     statuses = Counter(s.status for s in rows)
     flags = Counter(f["code"] for s in rows for f in s.analysis["flags"] if f["severity"] != "info")
-    hist = Counter(min(9, s.risk_score // 10) for s in rows)
+    hist = Counter(min(9, sc.risk_score // 10) for _, sc in pairs)
     inspected = [s for s in rows if s.status in ("finding", "inspected_clear")]
     findings = [s for s in inspected if s.status == "finding"]
     out = {
-        "total": n, "bands": dict(bands), "statuses": dict(statuses),
+        "total": n, "risk_model": _model(), "bands": dict(bands), "statuses": dict(statuses),
         "flags": dict(flags.most_common()),
         "risk_histogram": [{"bucket": f"{b * 10}-{b * 10 + 9}", "count": hist.get(b, 0)} for b in range(10)],
         "inspected": len(inspected), "findings": len(findings),
         "hit_rate": len(findings) / len(inspected) if inspected else None,
-        "by_origin": [{"origin": o, "count": c, "high": sum(1 for s in rows if s.origin == o and s.band == "high")}
+        "by_origin": [{"origin": o, "count": c, "high": high[o]}
                       for o, c in Counter(s.origin for s in rows).most_common()],
     }
     if get_settings().simulation:
         # Simulation-only evaluation: what the ranking WOULD achieve if officers followed it.
         gts = {g.shipment_id: g.data for g in db.scalars(select(GroundTruth))}
-        ranked = sorted(rows, key=lambda s: -s.risk_probability)
+        ranked = [s for s, _ in sorted(pairs, key=lambda p: -p[1].risk_probability)]
         irregular = sum(1 for s in rows if gts.get(s.id, {}).get("is_irregular"))
         curve = []
         for pct in (1, 2, 5, 10, 15, 20, 30, 50):
@@ -322,6 +395,7 @@ def meta(user: dict = Depends(require(*ALL_ROLES))) -> dict:
         "scan": {"width": 512, "height": 128, "layer_scale": 2, "interior": [14, 112, 16, 496],
                  "px_per_m": round(480 / 12.03, 3)},
         "model_card": model_card,
+        "risk_model": _model(),
         "simulation": get_settings().simulation,
         "user": {k: user[k] for k in ("username", "role", "name")},
     }

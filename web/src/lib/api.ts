@@ -42,7 +42,7 @@ export interface DeclItem {
 }
 
 export interface ShipmentDetail extends QueueItem {
-  rank: number; of: number; simulation: boolean; history: HistoryEntry[]
+  rank: number; of: number; simulation: boolean; risk_model: string; history: HistoryEntry[]
   record: {
     declaration: {
       declaration_id: string; container_id: string; arrival_date: string; origin_country: string; port_of_loading: string
@@ -71,6 +71,7 @@ export interface Meta {
     test_n: number; auc: number; average_precision: number; right_flag_fires: Record<string, number>
     false_alarms: Record<string, number>; budget_for_90pct_at_2pct: number; context_only_budget_for_90pct_at_2pct: number
   }
+  risk_model: string
   simulation: boolean
   user: User
 }
@@ -113,12 +114,13 @@ export const api = {
   meta: () => request<Meta>('/meta'),
   queue: (params: Record<string, string | undefined>) => {
     const qs = new URLSearchParams(Object.entries(params).filter(([, v]) => v) as [string, string][])
-    return request<{ total: number; items: QueueItem[] }>(`/queue?${qs}`)
+    return request<{ total: number; risk_model: string; items: QueueItem[] }>(`/queue?${qs}`)
   },
   shipment: (id: string) => request<ShipmentDetail>(`/shipments/${encodeURIComponent(id)}`),
-  decide: (id: string, action: 'clear' | 'inspect', note: string) =>
+  // riskModel: the model whose score this page showed, so the audit entry records what the officer saw
+  decide: (id: string, action: 'clear' | 'inspect', note: string, riskModel: string) =>
     request<{ status: Status; outcome: Outcome | null; history: HistoryEntry[] }>(
-      `/shipments/${encodeURIComponent(id)}/decision`, { method: 'POST', body: JSON.stringify({ action, note }) }),
+      `/shipments/${encodeURIComponent(id)}/decision`, { method: 'POST', body: JSON.stringify({ action, note, risk_model: riskModel }) }),
   stats: () => request<Stats>('/stats'),
   audit: () => request<{ id: number; at: string; user: string; role: string; shipment_id: string; action: string; note: string; hash: string; prev_hash: string }[]>('/audit'),
   verify: () => request<{ valid: boolean; entries_checked: number; broken_at_id?: number; head?: string }>('/audit/verify'),

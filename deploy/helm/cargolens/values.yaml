@@ -11,6 +11,20 @@ bundle:
   # name (or account ID) is in Git. A different archive under the same name fails the checksum and never loads.
   sha256: ""
 
+# The risk release officers see (cargolens/api/risk_release.py). Empty = the baseline scores in the bundle.
+# Changing it starts a canary; changing it back rolls back. sha256 pins the release file in private S3.
+riskModel:
+  version: ""
+  sha256: ""
+
+rollout:
+  alb: true            # weighted traffic through the load balancer; false only for local tests without an ALB
+  pause: 5m            # how long each traffic step is watched
+
+metrics:
+  enabled: true        # Prometheus Operator and Argo Rollouts analysis (the dkmwebapp platform has both)
+  prometheus: http://kube-prometheus-stack-prometheus.observability:9090
+
 ingress:
   host: ""
   wafAclName: ""       # the WAF that limits CargoLens to approved IPs (dkmwebapp infra/platform/cargolens.tf)

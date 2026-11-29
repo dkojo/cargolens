@@ -83,6 +83,8 @@ jobs:
         run: |
           helm lint --strict deploy/helm/cargolens -f deploy/helm/values-prod.yaml
           helm template cargolens deploy/helm/cargolens -f deploy/helm/values-prod.yaml > /dev/null
+          helm template cargolens deploy/helm/cargolens -f deploy/helm/values-prod.yaml \
+            --set riskModel.version=r0 --set riskModel.sha256=0 > /dev/null   # with a risk release
 
   pipeline:
     name: Build, scan, sign and publish
@@ -204,7 +206,8 @@ jobs:
           DIGEST: ${{ needs.pipeline.outputs.digest }}
         run: |
           VERSION="${GITHUB_SHA::7}"
-          sed -i -E "s|^(  digest: ).*|\1\"${DIGEST}\"|; s|^(  version: ).*|\1\"${VERSION}\"|" deploy/helm/values-prod.yaml
+          # Only inside the image: block (riskModel has a version too, and it must change only by review)
+          sed -i -E "/^image:/,/^\$/ { s|^(  digest: ).*|\1\"${DIGEST}\"|; s|^(  version: ).*|\1\"${VERSION}\"| }" deploy/helm/values-prod.yaml
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git commit -am "Deploy cargolens ${VERSION}"

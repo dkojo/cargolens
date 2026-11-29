@@ -75,6 +75,7 @@ export default function HowItWorks() {
               ))}
             </ul>
             <p className="mt-4 rounded-lg bg-surface-2 p-3 text-xs leading-relaxed text-muted">
+              {meta.data && meta.data.risk_model !== 'baseline' && <>These figures describe the baseline risk model; the ranking now comes from release <b className="text-ink-2">{meta.data.risk_model}</b>. </>}
               <b className="text-ink-2">Read these as upper bounds.</b> The data is synthetic and cleaner than real cargo scans. The figures show the method works end to end; a stress test with harder data and, later, real scans are needed before any operational claim.
             </p>
           </section>

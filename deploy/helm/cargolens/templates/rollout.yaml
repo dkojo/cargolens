@@ -1,16 +1,56 @@
-apiVersion: apps/v1
-kind: Deployment
+# A Rollout (Argo Rollouts) instead of a Deployment: a new risk model or image first passes the release gate, then
+# takes 25% and 50% of the traffic while its error rate and latency are watched. A failure returns all traffic to
+# the previous version. No load balancer stickiness: it outranks the weights, so after a rollback a "stuck" officer
+# would stay on the rejected version until the cookie expired. Each decision records the model the officer saw.
+apiVersion: argoproj.io/v1alpha1
+kind: Rollout
 metadata:
   name: cargolens
   annotations:
     argocd.argoproj.io/sync-wave: "1"     # after the load Job has filled the database
+    argocd.argoproj.io/sync-options: SkipDryRunOnMissingResource=true   # Argo Rollouts may still be installing
 spec:
   replicas: {{ .Values.replicas }}
   selector:
     matchLabels: { app: cargolens }
+  revisionHistoryLimit: 3
+  progressDeadlineSeconds: 600
+  progressDeadlineAbort: true             # a canary that never becomes ready is rolled back
   strategy:
-    type: RollingUpdate
-    rollingUpdate: { maxSurge: 1, maxUnavailable: 0 }
+    canary:
+      maxSurge: 1
+      maxUnavailable: 0
+      {{- if .Values.rollout.alb }}
+      stableService: cargolens-stable
+      canaryService: cargolens-canary
+      trafficRouting:
+        alb:
+          ingress: cargolens
+          rootService: cargolens
+          servicePort: 80
+      {{- end }}
+      steps:
+        # 1. Before any pod of the new version exists: is its ranking good enough?
+        - analysis:
+            templates:
+              - templateName: cargolens-model-gate
+            args:
+              - { name: risk-model, value: {{ .Values.riskModel.version | quote }} }
+              - { name: image, value: {{ include "cargolens.image" . | quote }} }
+        # 2. Real traffic, watched by the background analysis
+        - setWeight: 25
+        - pause: { duration: {{ .Values.rollout.pause }} }
+        - setWeight: 50
+        - pause: { duration: {{ .Values.rollout.pause }} }
+      {{- if .Values.metrics.enabled }}
+      analysis:
+        templates:
+          - templateName: cargolens-canary-health
+        startingStep: 2
+        args:
+          - name: canary-hash
+            valueFrom: { podTemplateHashValue: Latest }
+      {{- end }}
   template:
     metadata:
       labels:
@@ -31,13 +71,13 @@ spec:
           topologyKey: kubernetes.io/hostname
           whenUnsatisfiable: DoNotSchedule
           labelSelector: { matchLabels: { app: cargolens } }
-          matchLabelKeys: [pod-template-hash]
+          matchLabelKeys: [rollouts-pod-template-hash]
         # Different zones when possible
         - maxSkew: 1
           topologyKey: topology.kubernetes.io/zone
           whenUnsatisfiable: ScheduleAnyway
           labelSelector: { matchLabels: { app: cargolens } }
-          matchLabelKeys: [pod-template-hash]
+          matchLabelKeys: [rollouts-pod-template-hash]
       initContainers:
         # Each pod serves the scan images from its own disk: fetch the pinned bundle, copy only the images
         - name: scans
@@ -56,7 +96,10 @@ spec:
           image: {{ include "cargolens.image" . | quote }}
           ports:
             - { name: http, containerPort: 8000 }
-          env: {{- include "cargolens.env" . | nindent 12 }}
+            - { name: metrics, containerPort: 9100 }    # in no Service, so the load balancer cannot reach it
+          env:
+            {{- include "cargolens.env" . | nindent 12 }}
+            - { name: CARGOLENS_METRICS_PORT, value: "9100" }
           envFrom: {{- include "cargolens.envFrom" . | nindent 12 }}
           resources: {{- toYaml .Values.resources | nindent 12 }}
           securityContext: {{- include "cargolens.containerSecurity" . | nindent 12 }}
