@@ -45,7 +45,7 @@ export default function Login() {
         <form onSubmit={submit} className="w-full max-w-sm">
           <div className="mb-8 flex items-center gap-2.5 lg:hidden"><Logo /><span className="text-lg font-bold">CargoLens</span></div>
           <h2 className="text-2xl font-bold tracking-tight text-ink">Sign in</h2>
-          <p className="mt-1 text-sm text-muted">Use the demo credentials from <code className="rounded bg-surface-2 px-1 font-mono text-xs">data/app/demo-credentials.txt</code></p>
+          <p className="mt-1 text-sm text-muted">Use the demo account you were given.</p>
           <label className="mt-8 block text-sm font-medium text-ink-2" htmlFor="u">Username</label>
           <input id="u" autoComplete="username" value={username} onChange={(e) => setUsername(e.target.value)} required
             className="mt-1.5 w-full rounded-lg border border-line bg-surface px-3 py-2.5 text-sm text-ink outline-none transition focus:border-accent focus:ring-4 focus:ring-accent/15" />
