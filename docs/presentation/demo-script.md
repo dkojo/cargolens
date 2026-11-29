@@ -1,6 +1,6 @@
 # CargoLens: demo walkthrough script
 
-**Length:** about 15 minutes of demo plus 5 minutes of questions (cuts for a 10-minute slot are marked ✂).
+**Length:** about 15 minutes of demo plus 5 minutes of questions (optional parts and cuts are marked ✂).
 **Audience:** supervisor or examiners; may include customs practitioners.
 **Goal:** show that the system works, is explainable, has honest limits, and why it matters economically.
 
@@ -12,7 +12,9 @@ Every shipment ID below exists in the live app (test-split data never used in tr
 
 | ✓ | Check |
 |---|---|
-| ☐ | **Your IP is still allowed.** Open https://34-232-83-89.sslip.io. If it won't load, your ISP changed your IP: run `curl https://checkip.amazonaws.com`, put the new IP in `infra/terraform/terraform.tfvars` (`allowed_cidrs`), then `terraform -chdir=infra/terraform apply`. **If presenting from a university network, add that network's IP the day before.** |
+| ☐ | **Your IP is still allowed.** Open https://34-232-83-89.sslip.io. If it won't load, your ISP changed your IP: run `curl https://checkip.amazonaws.com`, put the new IP in `infra/terraform/terraform.tfvars` (`allowed_cidrs`), then `terraform -chdir=infra/terraform apply`. **If presenting from another network, add its IP the day before.** |
+| ☐ | **Presenting remotely:** share one browser window, not the whole screen. Read passwords and terminals before you start sharing. The demo opens only from your own network, so if your connection changes (hotspot, VPN), its IP must be allowed first; keep any VPN off. Have the local fallback or screenshots open. |
+| ☐ | **Update the demo** to the latest `main`: `bash infra/redeploy.sh` (keeps data). |
 | ☐ | **Reset the demo** so every shipment is "awaiting decision": `bash infra/reset-demo.sh` (this also issues new passwords). |
 | ☐ | **Get the passwords:** `MSYS_NO_PATHCONV=1 aws ssm get-parameter --with-decryption --name /cargolens/demo_credentials --query Parameter.Value --output text` |
 | ☐ | Browser at **100% zoom**, light theme (projects better), other tabs closed, notifications off. |
@@ -95,6 +97,8 @@ hand tools, plus an undervaluation flag):
 1. Type a note: *"Agree, undeclared goods at nose. Request devanning."* Click **Inspect**.
 2. The **simulated outcome** appears (clearly labelled *Simulated*), with revenue at stake or "seizure case".
 3. Switch to the **auditor tab**, open **Audit trail**, and click **Verify chain integrity**: "Chain intact."
+4. Point at your decision in the **Details** column: the note, plus the **model and score you saw** when you decided
+   ("Model baseline · score 100 (high)").
 
 > "Every view and every decision is written to a hash-chained log. If anyone edits a past decision,
 > verification fails and shows where. The system recommends; the officer decides; the record can't be quietly changed."
@@ -119,11 +123,31 @@ hand tools, plus an undervaluation flag):
 > data the models never saw, that falls to **66%**, still nearly double. To catch 90%, it needs about
 > **4%** of containers inspected versus **68%**."
 
-> "The money figures in my evaluation use placeholder costs, which I'm replacing with real figures. The
-> sensitivity analysis shows the conclusion depends on volume, irregularity rate and duty recovered,
-> not on inspection cost."
+> "The money figures in my evaluation use placeholder costs, not sourced agency figures, so treat them as
+> illustrative. The detection results don't depend on them. The sensitivity analysis shows which inputs drive the
+> economic conclusion: volume, irregularity rate and duty recovered, not inspection cost."
 
-## 8. Close (30 s)
+## 8. ✂ Secure delivery (1.5 min, optional), browser tab with the README
+
+Open the repository README at **Secure delivery on EKS** and point at the diagram. Nothing is running: the cluster is
+created for a session and destroyed afterwards, so this part is recorded evidence and not a live demo.
+
+1. "Every change is tested, scanned and signed. The cluster admits only images that carry this repository's signature."
+2. "A new risk model is treated with the same suspicion as new code. Before officers see it, a gate compares it with a
+   fixed baseline. Only then does it get 25%, then 50%, then all of the traffic, and it's pulled back if it misbehaves."
+3. Point at the results table: "I tested it with a deliberately weak model. The gate rejected it **29 seconds** after the push
+   and no officer ever saw it. A good one reached everyone in about 11 minutes with no failed requests. One I broke on purpose
+   was pulled back in about **80 seconds**; 10 requests failed, with an error rather than a hidden shipment."
+4. *Optional:* the audit page screenshot with the verdicts (the filter **Risk model verdicts only**). The live demo serves the
+   baseline, which has no gate verdicts, so there the filter says "No risk model has been evaluated yet".
+
+> "So accountability covers the models as well as the officers: which model was approved, on what figures, and which one
+> was behind each decision."
+
+Honest limits: the gate uses synthetic ground truth, which a real authority wouldn't have; its figures are operational checks and
+not dissertation results; and the screenshot comes from a local run, not from the EKS session.
+
+## 9. Close (30 s)
 
 > "Three things: it works end to end on realistic synthetic data; it explains itself, and the explanations
 > are checkable; and its value is economic as much as technical: fewer, better inspections. Next step: validation on real scans and declarations."
@@ -140,8 +164,10 @@ hand tools, plus an undervaluation flag):
 | *Why not just scan everything?* | Scanning everything doesn't tell you what to open (GAO 2009; Bakshi et al. 2011). CargoLens is the decision layer for "scan all, open few". |
 | *Could smugglers game it?* | Yes, adaptively. The synthetic smugglers don't adapt (a stated limitation; Wein et al. 2006). Mitigations: officer feedback loop, periodic retraining, mixing in exploratory inspections (Kim et al. 2023). |
 | *Bias against countries or traders?* | Countries and traders are fictional by design (D-003). In real use: monitor flag rates by origin, audit the factors, keep humans deciding. |
-| *How much would it cost?* | The PoC runs for about $21/month. Production cost is a placeholder ($120k/yr) in the model; the advantage only disappears above about $33M/yr under the current (placeholder) assumptions. |
+| *How much would it cost?* | The PoC runs for about $21/month. Production cost is a placeholder ($120k/yr) in the model; the advantage only disappears above about $33M/yr under the current (placeholder) assumptions. The detection figures involve no costs. |
 | *Is it secure?* | Private VPC, IP-restricted HTTPS, no SSH, encrypted storage, secrets in SSM, least-privilege role, CSRF/CSP/HSTS, throttled and audited logins, tamper-evident decision log (security.md). Not yet independently penetration-tested. |
+| *How do you know a new model isn't worse?* | It must pass a gate against a fixed baseline (AUC, detection at 20% inspected, overlap, share rated high) before any officer sees it, then earn traffic in steps. A weak test model was rejected: AUC 0.740 against 0.985 (deployment.md, 29 Nov 2026). With real data the gate would use inspection outcomes, which are delayed and biased. |
+| *Why Kubernetes for a small app?* | It isn't needed for the demo, which runs on one small server. It shows signed-image enforcement and gradual model releases on a platform shared with another app; created per session and destroyed afterwards. |
 | *What does "virtualised surveillance" mean here?* | The inspection decision moves into software: scans and declarations are analysed centrally in the cloud and reviewed remotely, and only the shortlisted containers are physically opened. |
 | *What's next?* | Real-data pilot on historical scans; sourced cost figures; dual-energy material discrimination; text-model HS classification; a passenger-baggage module reusing the repeat-relief logic. |
 
@@ -173,4 +199,6 @@ MSYS_NO_PATHCONV=1 docker compose --env-file .env.local exec api cat /srv/app/cr
 | Dashboard + economics | 2 | 14.5 |
 | Close | 0.5 | 15 |
 
-✂ **10-minute version:** skip section 4 and the optional contrasts, and shorten section 6 to one sentence.
+✂ **With secure delivery (section 8):** add 1.5 minutes, or make room by skipping section 4.
+
+✂ **10-minute version:** skip sections 4 and 8 and the optional contrasts, and shorten section 6 to one sentence.
