@@ -222,7 +222,19 @@ the same model as r2 under another name.
 | Audit | Chain valid over 870 entries, with the gate's verdicts in it |
 
 Not tested locally: the real load balancer's weights (kind split traffic by pod count), Kyverno on the gate Job, S3 and
-Karpenter. Those need an EKS session.
+Karpenter.
+
+**EKS session, 29 Nov 2026** (image `8ca19e5`, digest `sha256:1069fc9e...`; officer traffic of about one request per
+second from the approved IP, through the WAF and load balancer; 5-minute steps). Each change was a commit on `main`.
+
+| Model, commit | Result |
+|---|---|
+| r3 (weak), `8c27b8a` | Pushed 09:18:13; gate rejected it at 09:18:42 (AUC 0.740 against 0.985) and the canary was aborted by 09:18:54. No r3 pod was created; every response stayed on the baseline. The gate Job ran from the signed image, admitted by Kyverno; its scores came from S3 |
+| r2 (good), `62b031f` | Gate passed at 09:22:00. The load balancer's rule read 75/25 with stickiness off; 25% from 09:22, 50% from 09:27, Healthy on r2 at 09:32:56, and every response from r2 for the following minute. 19 of 19 readings passed for success rate and for latency (about 48 ms at p95). No failed requests |
+| r4 (r2 under another name), `2248df5` | Passed the gate, then one of its score rows was deleted at 09:37:32. Success-rate readings of 0.89 and 0.73; aborted about 80 s after the deletion. 10 requests failed, all 503, then every response came from r2 |
+| Back to r2, `642066d` | Healthy at once. Audit chain valid over 439 entries, with one rejection (r3) and two approvals (r2, r4) |
+
+Not tested on EKS: a canary with no traffic, and a decision taken during a canary (both tested locally).
 ## Deployment record
 
 | Date | Event |
@@ -230,14 +242,23 @@ Karpenter. Those need an EKS session.
 | 27 Nov 2026 | First deployment to the project AWS account (us-east-1), image `1a8ba3c0addb`, 600 test-split shipments loaded. Let's Encrypt certificate issued. Verified: HTTPS only (HTTP redirects), HSTS/CSP present, ports 22/5432 closed, credentials in SSM (SecureString), `.env` mode 600, browser test clean. Two first-run issues fixed: invalid security-group rule descriptions (apostrophes) and a missing cron package on Amazon Linux 2023. |
 | 28 Nov 2026 (20:26 to 21:36 UTC) | **First live EKS session** (Phase 6, step 2), dkmwebapp at `45dbe31`, CargoLens at `66800bd` (image `24298c9`, digest `sha256:7a128606...`). Terraform: 131 resources added. Argo CD: `cargolens` Synced and Healthy at 21:34, two pods, each Ready only after the ALB reported its target healthy. Load Job completed; on the next sync it kept the existing data (`--if-empty`). HTTPS with a valid certificate, HTTP redirects (301), HSTS/CSP present; officer and auditor sign-in, 600 shipments, audit chain valid, officer refused the audit log (403). WAF: approved IP 200; a request from a cluster pod (NAT IP, not approved) 403, and the WAF's sampled requests show it blocked by `approved-ips-only`; SQL-injection probe from the approved IP 403. Container: UID 10001, read-only root filesystem. Live admission tests (server-side dry run, 21:08): signed digest admitted; unsigned digest from the same repository, existing tag instead of digest, foreign image and pod without limits all denied. |
 | 28 Nov 2026 (22:15 UTC onwards) | Same session, teardown. A first `session-down.sh` run was interrupted on request to take screenshots, after it had deleted the app and monitoring Applications; the cluster and databases were not touched. The apps were redeployed from Git: CargoLens Synced and Healthy again by 22:20, load Job kept the existing data, earlier audit entries still present, pods created with Kyverno's policies already active. The second teardown destroyed all 131 resources; the leftover check found nothing billable and the Terraform state is empty. |
+| 29 Nov 2026 (08:53 to 10:44 UTC) | **Second EKS session** (Phase 6, step 3), dkmwebapp at `9cae067`, CargoLens image `8ca19e5`. Terraform: 131 resources added. `session-up.sh` ran end to end with no manual step (exit 0 at 09:08). CargoLens served over HTTPS by 09:16. Canaries r3, r2 and r4: results above. WAF: approved IP 200, cluster NAT IP 403. Admission (server-side dry run): signed digest admitted, unsigned digest from the same repository and foreign image denied. Teardown: 131 resources destroyed (10:29 to 10:44), Terraform state empty, leftover check all clear; nothing billable left from the platform. The EC2 demo was not touched. |
 
-**Issues found in that session.**
+**Issues found in the first session.**
 
 | Issue | What happened | Action |
 |---|---|---|
-| CPU architecture | Karpenter chose an arm64 node; CI builds amd64 only, so the load Job could not pull the image. The Kyverno CLI checks before the session could not catch this. | Fixed during the session: the chart requires amd64 nodes (PR #3) |
-| Stuck sync | Argo CD kept waiting on the failed load Job at the old revision, so the fix was not picked up until that sync was terminated by hand | Job deadline 300 s, and retries use the newest commit (dkmwebapp). Local kind test (deadline shortened to 45 s): fixed on the first retry; the old settings were still retrying the broken commit after six minutes. Not yet run on EKS |
-| Argo CD bootstrap | `session-up.sh` stopped because the local Helm repository cache was missing; its last steps were run by hand | Helm `--repo` with its own empty configuration (dkmwebapp). A first fix with `--repo` alone failed the test. Rendering tested with an empty cache; not yet run in a session |
-| Load balancer webhook | A re-sync regenerated the AWS Load Balancer Controller's self-signed certificate and left the webhook with the old CA. Service creation failed, which delayed Kyverno and several other apps. Re-synced and restarted by hand. | Argo CD keeps the first certificate; the unused Service webhook is off (dkmwebapp). Local kind test: unchanged through refreshes and a forced sync, where the old manifest regenerated it. The mismatch itself was not reproduced. Not yet run on EKS |
-| Admission gap at start-up | The first load Job pod was created at 20:52, before Kyverno's policies existed (21:07). It never ran (image pull failure), and every pod now serving was created after the policies, but nothing makes CargoLens wait for them. | A native admission policy denies `cargolens` pods until Kyverno's image policies are ready (dkmwebapp). Local kind test: 0 of 203 unsigned attempts admitted as the policies became ready (control without the gate: admitted). Not yet run on EKS |
-| Zone spread | Both API pods ran on the same node: the zone spread is a preference (`ScheduleAnyway`), not a guarantee, so one node failure would stop the service | Hard spread across nodes. Local kind test: different nodes, rollouts with only two nodes work, the second pod waits if there is one node. Not yet run with Karpenter |
+| CPU architecture | Karpenter chose an arm64 node; CI builds amd64 only, so the load Job could not pull the image. The Kyverno CLI checks before the session could not catch this. | Fixed during the session: the chart requires amd64 nodes (PR #3). Second session: the pool held two arm64 nodes; CargoLens ran only on amd64 |
+| Stuck sync | Argo CD kept waiting on the failed load Job at the old revision, so the fix was not picked up until that sync was terminated by hand | Job deadline 300 s, and retries use the newest commit (dkmwebapp). Local kind test (deadline shortened to 45 s): fixed on the first retry; the old settings were still retrying the broken commit after six minutes. Second session: not exercised (the load Job never failed) |
+| Argo CD bootstrap | `session-up.sh` stopped because the local Helm repository cache was missing; its last steps were run by hand | Helm `--repo` with its own empty configuration (dkmwebapp). A first fix with `--repo` alone failed the test. Rendering tested with an empty cache. Second session: ran end to end, exit 0 |
+| Load balancer webhook | A re-sync regenerated the AWS Load Balancer Controller's self-signed certificate and left the webhook with the old CA. Service creation failed, which delayed Kyverno and several other apps. Re-synced and restarted by hand. | Argo CD keeps the first certificate; the unused Service webhook is off (dkmwebapp). Local kind test: unchanged through refreshes and a forced sync, where the old manifest regenerated it. The mismatch itself was not reproduced. Second session: the Secret and all eight webhooks held the same CA, with no manual step |
+| Admission gap at start-up | The first load Job pod was created at 20:52, before Kyverno's policies existed (21:07). It never ran (image pull failure), and every pod now serving was created after the policies, but nothing makes CargoLens wait for them. | A native admission policy denies `cargolens` pods until Kyverno's image policies are ready (dkmwebapp). Local kind test: 0 of 203 unsigned attempts admitted as the policies became ready (control without the gate: admitted). Second session: five load Job pods denied before the signature policy existed; the first was admitted at 09:13:45, with both policies ready |
+| Zone spread | Both API pods ran on the same node: the zone spread is a preference (`ScheduleAnyway`), not a guarantee, so one node failure would stop the service | Hard spread across nodes. Local kind test: different nodes, rollouts with only two nodes work, the second pod waits if there is one node. Second session: different nodes and zones, both from Karpenter |
+
+**Issues found in the second session.**
+
+| Issue | What happened | Action |
+|---|---|---|
+| Settings-only commits rebuild the image | Every push to `main` builds a new image, whose digest commit would restart a canary halfway. The five canary commits used `[skip ci]` | CI ignores pushes that change only `values-prod.yaml`; pull requests still run every check |
+| Audit page | Shows that a model was approved or rejected, but not which one (the entry's payload holds it) | Open |
+| Argo CD | `platform` showed OutOfSync on the `kyverno` Application, which was itself Synced and Healthy. Cause not found | Open |

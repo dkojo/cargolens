@@ -6,6 +6,9 @@ name: CI
 on:
   push:
     branches: [main]
+    # A settings-only commit (a risk model, a rollback) has no new code: rebuilding the image would change its digest
+    # and restart the canary halfway. Pull requests still run every check on these changes.
+    paths-ignore: [deploy/helm/values-prod.yaml]
   pull_request:
   workflow_dispatch:
 
