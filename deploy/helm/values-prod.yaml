@@ -9,8 +9,8 @@ bundle:
 
 # Publish a release with infra/publish-release.sh, then set both values: that commit starts the canary
 riskModel:
-  version: ""
-  sha256: ""
+  version: "r2"
+  sha256: "13e78db3da6709cf7af5aaf09b4d4282de32068a83f3a2dec9dcce9536232655"
 
 ingress:
   host: cargolens.danielkojomegbenu.com
